@@ -2,6 +2,11 @@ name: Build Scratch PS4
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'Makefile'
+      - 'assets/**'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 permissions:
   contents: write
@@ -49,11 +54,11 @@ jobs:
               if (major === 0 && minor > 10) { major = 1; minor = 0; }
               else if (major >= 1 && minor > 12) { major++; minor = 0; }
             }
-            const version = \`v\${major}.\${minor}\`;
-            const sfoVersion = \`\${String(major).padStart(2,'0')}.\${String(minor).padStart(2,'0')}\`;
+            const version = `v${major}.${minor}`;
+            const sfoVersion = `${String(major).padStart(2,'0')}.${String(minor).padStart(2,'0')}`;
             core.setOutput('version', version);
             core.setOutput('sfo_version', sfoVersion);
-            core.notice(\`Next Scratch PS4 release: \${version}\`);
+            core.notice(`Next Scratch PS4 release: ${version}`);
       - name: Download OpenOrbis Toolchain v0.5.4
         run: |
           if [ ! -s oo.tar.gz ]; then curl -fsSL https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz -o oo.tar.gz; fi
@@ -85,11 +90,11 @@ jobs:
         run: |
           clangxx="$(find "$OO_PS4_TOOLCHAIN" -type f -name clang++ -print -quit)"
           lld="$(find "$OO_PS4_TOOLCHAIN" -type f -name ld.lld -print -quit)"
-          make CXX="\${clangxx:-clang++}" LD="\${lld:-ld.lld}" VERSION="\${{ steps.version.outputs.sfo_version }}"
+          make CXX="${clangxx:-clang++}" LD="${lld:-ld.lld}" VERSION="${{ steps.version.outputs.sfo_version }}"
           pkg="$(find . -maxdepth 1 -type f -name '*.pkg' -print -quit)"
           test -n "$pkg"
-          mv "$pkg" "Scratch-PS4-\${{ steps.version.outputs.version }}.pkg"
-          pkg="Scratch-PS4-\${{ steps.version.outputs.version }}.pkg"
+          mv "$pkg" "Scratch-PS4-${{ steps.version.outputs.version }}.pkg"
+          pkg="Scratch-PS4-${{ steps.version.outputs.version }}.pkg"
           "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_validate --verbose "$pkg"
           "$OO_PS4_TOOLCHAIN/bin/linux/PkgTool.Core" pkg_listentries "$pkg" > pkg-entries.txt
           grep -q 'PARAM_SFO' pkg-entries.txt
@@ -102,23 +107,23 @@ jobs:
       - name: Upload PS4 package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Scratch-PS4-\${{ steps.version.outputs.version }}
-          path: Scratch-PS4-\${{ steps.version.outputs.version }}.pkg
+          name: Scratch-PS4-${{ steps.version.outputs.version }}
+          path: Scratch-PS4-${{ steps.version.outputs.version }}.pkg
           if-no-files-found: error
           retention-days: 30
       - name: Publish versioned release
         uses: actions/github-script@v7
         env:
-          VERSION: \${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         with:
           script: |
             const fs = require('fs');
             const {owner, repo} = context.repo;
             const version = process.env.VERSION;
-            const fileName = \`Scratch-PS4-\${version}.pkg\`;
+            const fileName = `Scratch-PS4-${version}.pkg`;
             const rel = await github.rest.repos.createRelease({
-              owner, repo, tag_name: version, name: \`Scratch PS4 \${version}\`,
-              body: \`Scratch PS4 \${version}\\n\\nNative C++/SDL2 editor shell. No browser engine.\\nBuilt with OpenOrbis and the PS4 SDL2 port.\`,
+              owner, repo, tag_name: version, name: `Scratch PS4 ${version}`,
+              body: `Scratch PS4 ${version}\n\nNative C++/SDL2 editor shell. No browser engine.\nBuilt with OpenOrbis and the PS4 SDL2 port.`,
               target_commitish: context.payload.repository.default_branch,
               draft: false, prerelease: false, make_latest: 'true'
             });
@@ -127,4 +132,4 @@ jobs:
               owner, repo, release_id: rel.data.id, name: fileName, data,
               headers: {'content-type':'application/octet-stream','content-length':data.length}
             });
-            core.notice(\`Published \${version}\`);
+            core.notice(`Published ${version}`);
