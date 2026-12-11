@@ -51,7 +51,8 @@ jobs:
               versions.sort((a,b) => b[0]-a[0] || b[1]-a[1]);
               major = versions[0][0];
               minor = versions[0][1] + 1;
-              if (major === 0 && minor === 4) { minor = 5; }\n              if (major === 0 && minor > 10) { major = 1; minor = 0; }
+              if (major === 0 && minor === 4) { minor = 5; }
+              if (major === 0 && minor > 10) { major = 1; minor = 0; }
               else if (major >= 1 && minor > 12) { major++; minor = 0; }
             }
             const version = `v${major}.${minor}`;
