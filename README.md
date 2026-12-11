@@ -1,80 +1,46 @@
 # Scratch PS4
 
-A native, offline-first Scratch 3.0 editor for jailbroken PlayStation 4.
+A native C++ Scratch-style editor for jailbroken PlayStation 4. The application is designed to work offline and does not use a browser engine, WebKit, Chromium, HTML, or a remote editor.
 
-**No browser engine, WebKit, HTML UI, or remote editor.** The application is intended to be a native C++ PS4 homebrew program. Its editor interface, project handling, rendering, input and storage will run locally.
+## Current milestone: v0.1
 
-## Project status
+The first native application shell is now in the repository.
 
-**Architecture reset — native editor implementation not started.** No working editor PKG has been built or tested yet.
+Implemented in this milestone:
+- OpenOrbis + SDL2 PS4 application entry point.
+- Native SDL2 rendering at a 1280×720 logical resolution.
+- Scratch-inspired editor layout: category rail, block palette, scripts workspace, stage and sprite panel.
+- Native DualShock 4 navigation using the PS4 Pad API.
+- Keyboard navigation events for development/testing.
+- PS4 application icon, Makefile and GitHub Actions PKG workflow.
+- Automatic release sequence: v0.1 through v0.10, then v1.0 through v1.12, then v2.0 and onward.
 
-A Scratch project player is not the goal. The target is a visual programming editor that can create and modify projects on the PS4.
+Not implemented yet: block dragging/snapping, real project editing, SB3 parsing or saving, sprite/costume editing, and Scratch runtime execution. The v0.1 screen is an interface/input foundation, not a completed Scratch editor. The first GitHub Actions build and real-console test are still required.
 
-## Native editor target
+## Native-only requirement
 
-- Native C++ application using the PS4 homebrew toolchain.
-- Native block palette and draggable block workspace.
-- Native stage renderer and sprite list.
-- Sprite, backdrop, costume and sound management.
-- Scratch-compatible project runtime.
-- Local project creation, editing, save and autosave.
-- Import and export standard `.sb3` project archives.
-- DualShock 4 controls, with optional USB keyboard and mouse.
-- Offline operation; no Scratch account or network connection required for normal editing.
+The editor UI is written in C++ and rendered with SDL2. It will not embed the Scratch web GUI or a browser engine. The target is to reproduce the Scratch 3.0 workflow and appearance through native PS4 UI components.
 
-## Technical architecture
+## Planned editor scope before v1.0
 
-### Native application and UI
+- Block categories and a complete data-driven block palette.
+- Script workspace with drag, drop, snapping, connections, zoom and pan.
+- Stage, sprites, properties, costumes, backdrops and sounds.
+- Variables, lists, operators, events, control and sensing blocks.
+- Undo/redo, save, autosave and project recovery.
+- Native project browser and standard SB3 import/export.
+- Offline local projects and runtime integration.
 
-Use the existing PS4 Calculator project as the reference for the known OpenOrbis/SDL2 build and packaging workflow. The new editor will use native C++ UI drawing and input handling; SDL2 is a candidate for windowing, input and 2D drawing, subject to verification against the Calculator build.
+The C++ Scratch Everywhere project is being evaluated as a runtime foundation only; it is not the editor. Its upstream LGPL-3.0 license and notices must be preserved if code is reused.
 
-The UI will be purpose-built for a TV and controller. It will not embed Scratch GUI or a browser.
+## Build
 
-### Scratch runtime
+GitHub Actions uses the PS4 Calculator repository's proven OpenOrbis v0.5.4 + SDL2 v1.0 build/package pattern. A successful CI package is not considered PS4-tested until it is installed and checked on real hardware.
 
-Evaluate integrating the C++ runtime from [Scratch Everywhere](https://github.com/ScratchEverywhere/ScratchEverywhere), which already targets PS4 and runs Scratch 3 projects. It is a runtime foundation, not an editor; the visual editor and project authoring layer must be developed separately.
+## Project data location
 
-Preserve the upstream LGPL-3.0 license and notices for any reused or modified code. Track unsupported opcodes and platform limitations rather than claiming complete Scratch compatibility prematurely.
+Planned local storage root: /data/Scratch-PS4/ with Projects, Backups, Assets, Settings and Cache subfolders.
 
-### Project format
+## Licensing
 
-Scratch 3 projects use `.sb3` archives containing project JSON and media assets. The native project layer must:
-- Read and write the archive format.
-- Preserve sprite, costume, sound, variable, list, block and target data.
-- Keep unknown or not-yet-editable fields when saving, to avoid damaging projects.
-- Support local project folders and recovery backups.
-
-Planned user data root:
-
-```
-/data/Scratch-PS4/
-  Projects/
-  Backups/
-  Assets/
-  Settings/
-  Cache/
-```
-
-## Milestones
-
-- `v0.1`: native PS4 app shell, input and drawing proof.
-- `v0.2`: local project browser and `.sb3` archive reader.
-- `v0.3`: stage renderer, sprites and asset loading.
-- `v0.4`: native block palette and workspace interaction.
-- `v0.5`: block editing, connections, snapping and undo/redo.
-- `v0.6`: connect editor data to the C++ Scratch runtime.
-- `v0.7`: save, reopen, import and export projects.
-- `v0.8`: costumes, sounds, variables, lists and backdrop editing.
-- `v0.9`: controller usability, keyboard/mouse support and stability.
-- `v0.10`: feature-complete first native editor candidate.
-- `v1.0`: first complete milestone verified on the user's PS4.
-
-The sequence continues `v1.1` through `v1.12`, then `v2.0`, following the project's release loop.
-
-## Build and testing
-
-GitHub Actions will build the PKG using a verified native PS4 toolchain. Build success is not the same as console success. A milestone is only marked PS4-tested after installation and feature testing on real hardware.
-
-## Licensing and attribution
-
-Scratch is a trademark of the Scratch Foundation. This is an independent, unofficial homebrew project and is not affiliated with or endorsed by the Scratch Foundation or Sony. Any reused runtime code and assets must retain their upstream licenses and notices.
+This is an independent, unofficial project and is not affiliated with the Scratch Foundation or Sony. Scratch is a trademark of the Scratch Foundation. Keep all third-party license notices with reused code and assets.
