@@ -47,18 +47,21 @@ Implemented in source:
 
 Not implemented yet: loading costume/media files, editing coordinates/size/direction, saving sprite state into project JSON, or full Scratch costume/backdrop behavior. These remain part of the pre-v1.0 editor scope.
 
-## v0.4 — block palette and workspace
+## v0.4 — intermediate milestone (not separately released)
 
-- Category filtering and block palette.
-- Workspace pan/zoom.
-- Native drag interaction and block placement.
+The palette/category foundation was already present in the editor shell. The remaining freeform pointer, workspace pan and zoom work is still pending and is not claimed as implemented.
 
-## v0.5 — block graph editing
+## v0.5 — native block graph editing
 
-- Inputs, fields, shadows, next/parent and connection models.
-- Valid connection feedback and snapping.
-- Duplicate/delete and undo/redo.
-- Serialize block graphs into Scratch project JSON.
+Implemented in source:
+- Select a category and one of its six palette blocks with the DualShock 4.
+- Add selected blocks to the scripts workspace.
+- Automatically stack blocks vertically and maintain basic `next`/`parent` links.
+- Select workspace blocks, duplicate with Triangle, delete with Square.
+- Undo with L1 and redo with R1.
+- Save the current block graph into the selected project's `project.json` using Scratch-shaped block records.
+
+Not implemented yet: reloading saved blocks into the editor, full Scratch input/field/shadow semantics, connection validation, freeform pointer dragging, workspace pan/zoom, or script execution. This is a first editable graph foundation, not a complete Scratch block editor.
 
 ## v0.6 — runtime integration
 
