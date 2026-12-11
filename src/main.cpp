@@ -4,8 +4,9 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include "project_store.h"
 
-static const int W=1280, H=720;
+static const int W=1920, H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
 static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
 static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_Rect q{x,y,w,h};if(outline)SDL_RenderDrawRect(r,&q);else SDL_RenderFillRect(r,&q);}
@@ -61,10 +62,10 @@ int main(int argc,char**argv){
  if(!win){logLine("WINDOW_FAILED");for(;;)SDL_Delay(1000);}
  SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!r)r=SDL_CreateRenderer(win,-1,0);
  if(!r){logLine("RENDERER_FAILED");for(;;)SDL_Delay(1000);}
- SDL_RenderSetLogicalSize(r,W,H);
- int zone=0,cat=0,block=0,sprite=0,tab=0;bool running=true;uint32_t prev=0;OrbisPadData pd{};
+ SDL_RenderSetLogicalSize(r,W,H);SDL_RenderSetScale(r,1.5f,1.5f);
+ int zone=0,cat=0,block=0,sprite=0,tab=0;bool running=true;bool browser=true;int browserFocus=0,projectIndex=0;scratchProjectsRefresh();uint32_t prev=0;OrbisPadData pd{};
  while(running){
-  SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){switch(e.key.keysym.sym){case SDLK_ESCAPE:running=false;break;case SDLK_LEFT:zone=(zone+3)%4;break;case SDLK_RIGHT:zone=(zone+1)%4;break;case SDLK_UP:if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_DOWN:if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_RETURN:if(zone==2)tab=(tab+1)%3;break;default:break;}}}
+  SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){switch(e.key.keysym.sym){case SDLK_ESCAPE:running=false;break;case SDLK_LEFT:if(browser)browserFocus=0;else zone=(zone+3)%4;break;case SDLK_RIGHT:if(browser)browserFocus=1;else zone=(zone+1)%4;break;case SDLK_UP:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_DOWN:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_RETURN:if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;}}else if(scratchProjectOpenable(projectIndex))browser=false;}else if(zone==2)tab=(tab+1)%3;break;default:break;}}}
   if(pad>=0&&scePadReadState(pad,&pd)==0){uint32_t b=pd.buttons,pressed=b&~prev;
    if(pressed&ORBIS_PAD_BUTTON_LEFT)zone=(zone+3)%4;
    if(pressed&ORBIS_PAD_BUTTON_RIGHT)zone=(zone+1)%4;
@@ -74,6 +75,20 @@ int main(int argc,char**argv){
    if(pressed&ORBIS_PAD_BUTTON_CIRCLE){zone=1;logLine("CIRCLE_BACK");}
    if(pressed&ORBIS_PAD_BUTTON_OPTIONS){logLine("OPTIONS_EXIT");running=false;}
    prev=b;
+  }
+  if(browser){
+   rect(r,0,0,1280,720,C(242,245,250));rect(r,0,0,1280,72,C(255,255,255));rect(r,0,70,1280,2,C(218,224,233));
+   rect(r,30,18,38,38,C(76,151,255));label(r,"S",42,27,3,C(255,255,255));label(r,"SCRATCH",82,25,3,C(45,53,66));label(r,"PROJECTS",240,31,1,C(112,122,138));
+   label(r,"MY PROJECTS",54,112,3,C(46,55,70));label(r,"CREATE, OPEN AND CONTINUE OFFLINE",54,145,1,C(119,129,145));
+   rect(r,54,190,800,450,C(255,255,255));rect(r,54,190,800,450,C(216,223,233),true);label(r,"PROJECT NAME",82,212,1,C(127,137,153));
+   int pc=scratchProjectsCount();if(pc==0){label(r,"NO PROJECTS YET",90,280,2,C(105,116,132));label(r,"CREATE A PROJECT TO GET STARTED",90,315,1,C(145,154,168));}
+   for(int i=0;i<pc&&i<8;i++){int y=246+i*48;const ScratchProject*p=scratchProjectsGet(i);bool sel=(browserFocus==0&&projectIndex==i);rect(r,70,y,768,40,sel?C(224,239,255):C(249,250,252));rect(r,70,y,768,40,sel?C(76,151,255):C(232,236,242),true);rect(r,86,y+8,24,24,C(255,190,55));label(r,"P",94,y+14,1,C(255,255,255));label(r,p?p->name:"",124,y+14,1,C(55,65,80));label(r,"LOCAL",760,y+14,1,C(125,137,153));}
+   rect(r,890,190,336,450,C(255,255,255));rect(r,890,190,336,450,C(216,223,233),true);label(r,"PROJECT ACTIONS",920,220,2,C(55,65,80));
+   rect(r,920,270,276,64,browserFocus==1?C(76,151,255):C(238,243,249));rect(r,920,270,276,64,browserFocus==1?C(76,151,255):C(220,227,237),true);label(r,"+ NEW PROJECT",956,295,2,browserFocus==1?C(255,255,255):C(65,80,100));
+   label(r,"SB3 IMPORT",920,375,2,C(110,122,140));label(r,"ARCHIVE SUPPORT IN PROGRESS",920,405,1,C(145,154,168));
+   label(r,"LOCAL PROJECT STORAGE",920,500,1,C(110,122,140));label(r,"/DATA/SCRATCH-PS4/PROJECTS",920,526,1,C(110,122,140));
+   rect(r,0,690,1280,30,C(36,42,54));label(r,"DPAD SELECT   X OPEN / CREATE   O BACK   OPTIONS EXIT",18,701,1,C(225,231,239));
+   SDL_RenderPresent(r);SDL_Delay(16);continue;
   }
   rect(r,0,0,W,H,C(245,247,250));
   rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
