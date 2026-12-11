@@ -67,12 +67,12 @@ int main(int argc,char**argv){
  while(running){
   SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){switch(e.key.keysym.sym){case SDLK_ESCAPE:running=false;break;case SDLK_LEFT:if(browser)browserFocus=0;else zone=(zone+3)%4;break;case SDLK_RIGHT:if(browser)browserFocus=1;else zone=(zone+1)%4;break;case SDLK_UP:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_DOWN:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_RETURN:if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;}}else if(scratchProjectOpenable(projectIndex))browser=false;}else if(zone==2)tab=(tab+1)%3;break;default:break;}}}
   if(pad>=0&&scePadReadState(pad,&pd)==0){uint32_t b=pd.buttons,pressed=b&~prev;
-   if(pressed&ORBIS_PAD_BUTTON_LEFT)zone=(zone+3)%4;
-   if(pressed&ORBIS_PAD_BUTTON_RIGHT)zone=(zone+1)%4;
-   if(pressed&ORBIS_PAD_BUTTON_UP){if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;}
-   if(pressed&ORBIS_PAD_BUTTON_DOWN){if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;}
-   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(zone==2)tab=(tab+1)%3;logLine("CROSS_SELECT");}
-   if(pressed&ORBIS_PAD_BUTTON_CIRCLE){zone=1;logLine("CIRCLE_BACK");}
+   if(pressed&ORBIS_PAD_BUTTON_LEFT){if(browser)browserFocus=0;else zone=(zone+3)%4;}
+   if(pressed&ORBIS_PAD_BUTTON_RIGHT){if(browser)browserFocus=1;else zone=(zone+1)%4;}
+   if(pressed&ORBIS_PAD_BUTTON_UP){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;}
+   if(pressed&ORBIS_PAD_BUTTON_DOWN){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;}
+   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;}}else if(scratchProjectOpenable(projectIndex))browser=false;}else if(zone==2)tab=(tab+1)%3;logLine("CROSS_SELECT");}
+   if(pressed&ORBIS_PAD_BUTTON_CIRCLE){if(!browser){browser=true;scratchProjectsRefresh();}logLine("CIRCLE_BACK");}
    if(pressed&ORBIS_PAD_BUTTON_OPTIONS){logLine("OPTIONS_EXIT");running=false;}
    prev=b;
   }
