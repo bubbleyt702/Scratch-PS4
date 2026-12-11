@@ -25,12 +25,16 @@ Still to verify:
 
 v0.1 is only the native UI/input foundation. It is not yet a functional Scratch editor.
 
-## v0.2 — project browser and archive reader
+## v0.2 — native project browser and local project creation
 
-- Native project browser and create/open/rename/delete flows.
-- ZIP archive reader and SB3 project JSON parser.
-- Asset inventory and safe extraction.
-- Preserve unknown project JSON fields.
+Implemented in source:
+- Native 16:9 project browser with a 1920×1080 logical canvas.
+- DualShock 4 and keyboard navigation through project list and New Project action.
+- Create local project folders under `/data/Scratch-PS4/Projects/`.
+- Generate a starter Scratch 3.0-shaped `project.json` and Assets folder.
+- Enumerate and open locally stored project folders after checking for a `targets` field.
+
+Not implemented in v0.2: `.sb3` ZIP extraction/import, full JSON parsing, rename/delete, or editing/saving Scratch targets. The UI must not imply these are supported.
 
 ## v0.3 — stage and sprites
 
