@@ -39,3 +39,15 @@ bool scratchProjectCreate(){
  const char*json=R"JSON({"targets":[{"isStage":true,"name":"Stage","variables":{},"lists":{},"broadcasts":{},"blocks":{},"comments":{},"currentCostume":0,"costumes":[],"sounds":[],"volume":100,"layerOrder":0,"tempo":60,"videoTransparency":50,"videoState":"on","textToSpeechLanguage":null}],"monitors":[],"extensions":[],"meta":{"semver":"3.0.0","vm":"0.2.0","agent":"Scratch PS4 Native"}})JSON";
  fputs(json,f);fclose(f);char assets[384];snprintf(assets,sizeof(assets),"%s/Assets",path);mkdir(assets,0777);scratchProjectsRefresh();return true;
 }
+
+bool scratchProjectSaveBlocks(int index,const char* blocksJson){
+ const ScratchProject*p=scratchProjectsGet(index);if(!p||!blocksJson)return false;
+ char jf[384],tmp[400];snprintf(jf,sizeof(jf),"%s/project.json",p->path);snprintf(tmp,sizeof(tmp),"%s.tmp",jf);
+ FILE*f=fopen(jf,"rb");if(!f)return false;
+ char input[65536];size_t n=fread(input,1,sizeof(input)-1,f);fclose(f);input[n]=0;
+ const char*needle="\\"blocks\\":{}";char*pos=strstr(input,needle);if(!pos)return false;
+ char output[65536];size_t prefix=(size_t)(pos-input);int wrote=snprintf(output,sizeof(output),"%.*s\\"blocks\\":{%s}%s",(int)prefix,input,blocksJson,pos+strlen(needle));
+ if(wrote<0||(size_t)wrote>=sizeof(output))return false;
+ f=fopen(tmp,"wb");if(!f)return false;bool ok=fwrite(output,1,(size_t)wrote,f)==(size_t)wrote;if(fclose(f)!=0)ok=false;
+ if(!ok){unlink(tmp);return false;}if(rename(tmp,jf)!=0){unlink(tmp);return false;}return true;
+}
