@@ -49,6 +49,63 @@ static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
  SDL_Color c=categoryColors[i];rect(r,x,y,116,48,selected?c:C(42,49,63));rect(r,x,y,116,48,selected?C(255,255,255):C(75,84,101),true);
  rect(r,x+8,y+10,8,28,c);label(r,categories[i],x+22,y+19,1,C(255,255,255));
 }
+
+struct EditorBlock { char opcode[48]; char title[64]; char inputs[160]; int parent; int next; int x; int y; };
+static EditorBlock editorBlocks[64];
+static int editorBlockCount=0, selectedEditorBlock=0;
+static EditorBlock undoHistory[16][64], redoHistory[16][64];
+static int undoCounts[16], redoCounts[16], undoSize=0, redoSize=0;
+static const char* blockOpcodes[8][6]={
+ {"motion_movesteps","motion_turnright","motion_turnleft","motion_goto","motion_changexby","motion_changeyby"},
+ {"looks_say","looks_think","looks_switchcostumeto","looks_nextcostume","looks_changesizeby","looks_show"},
+ {"sound_play","sound_playuntildone","sound_stopallsounds","sound_changevolumeby","sound_setvolumeto","sound_restforbeats"},
+ {"event_whenflagclicked","event_whenkeypressed","event_whenthisspriteclicked","event_broadcast","event_broadcastandwait","event_whenbroadcastreceived"},
+ {"control_wait","control_repeat","control_forever","control_if","control_if_else","control_stop"},
+ {"sensing_touchingobject","sensing_keypressed","sensing_mousex","sensing_mousey","sensing_askandwait","sensing_answer"},
+ {"operator_add","operator_subtract","operator_multiply","operator_divide","operator_random","operator_join"},
+ {"data_setvariableto","data_changevariableby","data_showvariable","data_hidevariable","data_addtolist","data_deleteoflist"}
+};
+static const char* blockInputs[8][6]={
+ {"\\"STEPS\\":[1,[4,\\"10\\"]]","\\"DEGREES\\":[1,[4,\\"15\\"]]","\\"DEGREES\\":[1,[4,\\"15\\"]]","{}","\\"DX\\":[1,[4,\\"10\\"]]","\\"DY\\":[1,[4,\\"10\\"]]"},
+ {"\\"MESSAGE\\":[1,[10,\\"Hello!\\"]]","\\"MESSAGE\\":[1,[10,\\"Hmm...\\"]]","{}","{}","\\"CHANGE\\":[1,[4,\\"10\\"]]","{}"},
+ {"{}","{}","{}","\\"VOLUME\\":[1,[4,\\"-10\\"]]","\\"VOLUME\\":[1,[4,\\"100\\"]]","\\"DURATION\\":[1,[4,\\"1\\"]]" },
+ {"{}","{}","{}","{}","{}","{}"},
+ {"\\"DURATION\\":[1,[4,\\"1\\"]]","\\"TIMES\\":[1,[4,\\"10\\"]]","{}","{}","{}","{}"},
+ {"\\"TOUCHINGOBJECTMENU\\":[1,[10,\\"_mouse_\\"]]","\\"KEY_OPTION\\":[1,[10,\\"space\\"]]","{}","{}","\\"QUESTION\\":[1,[10,\\"What's your name?\\"]]","{}"},
+ {"\\"NUM1\\":[1,[4,\\"1\\"]],\\"NUM2\\":[1,[4,\\"2\\"]]","\\"NUM1\\":[1,[4,\\"2\\"]],\\"NUM2\\":[1,[4,\\"1\\"]]","\\"NUM1\\":[1,[4,\\"2\\"]],\\"NUM2\\":[1,[4,\\"3\\"]]","\\"NUM1\\":[1,[4,\\"6\\"]],\\"NUM2\\":[1,[4,\\"2\\"]]","\\"FROM\\":[1,[4,\\"1\\"]],\\"TO\\":[1,[4,\\"10\\"]]","\\"STRING1\\":[1,[10,\\"Hello \\"]],\\"STRING2\\":[1,[10,\\"world\\"]]"},
+ {"\\"VALUE\\":[1,[10,\\"0\\"]]","\\"VALUE\\":[1,[10,\\"1\\"]]","{}","{}","{}","{}"}
+};
+static void saveUndo(){
+ if(undoSize==16){for(int i=1;i<16;i++){memcpy(undoHistory[i-1],undoHistory[i],sizeof(editorBlocks));undoCounts[i-1]=undoCounts[i];}undoSize=15;}
+ memcpy(undoHistory[undoSize],editorBlocks,sizeof(editorBlocks));undoCounts[undoSize]=editorBlockCount;undoSize++;redoSize=0;
+}
+static void rebuildBlockLinks(){for(int i=0;i<editorBlockCount;i++){editorBlocks[i].parent=i?i-1:-1;editorBlocks[i].next=i+1<editorBlockCount?i+1:-1;editorBlocks[i].x=40;editorBlocks[i].y=45+i*58;}}
+static void addEditorBlock(int category,int index){
+ if(editorBlockCount>=64)return;saveUndo();EditorBlock &b=editorBlocks[editorBlockCount];memset(&b,0,sizeof(b));
+ snprintf(b.opcode,sizeof(b.opcode),"%s",blockOpcodes[category][index]);snprintf(b.title,sizeof(b.title),"%s",blocks[category][index]);snprintf(b.inputs,sizeof(b.inputs),"%s",blockInputs[category][index]);
+ editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();
+}
+static void duplicateEditorBlock(){if(editorBlockCount>=64||editorBlockCount==0)return;saveUndo();int src=selectedEditorBlock;if(src<0||src>=editorBlockCount)src=editorBlockCount-1;editorBlocks[editorBlockCount]=editorBlocks[src];editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
+static void deleteEditorBlock(){if(editorBlockCount==0)return;saveUndo();if(selectedEditorBlock<0||selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;for(int i=selectedEditorBlock;i<editorBlockCount-1;i++)editorBlocks[i]=editorBlocks[i+1];editorBlockCount--;if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
+static void undoEditor(){if(!undoSize)return;if(redoSize<16){memcpy(redoHistory[redoSize],editorBlocks,sizeof(editorBlocks));redoCounts[redoSize++]=editorBlockCount;}undoSize--;memcpy(editorBlocks,undoHistory[undoSize],sizeof(editorBlocks));editorBlockCount=undoCounts[undoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
+static void redoEditor(){if(!redoSize)return;if(undoSize<16){memcpy(undoHistory[undoSize],editorBlocks,sizeof(editorBlocks));undoCounts[undoSize++]=editorBlockCount;}redoSize--;memcpy(editorBlocks,redoHistory[redoSize],sizeof(editorBlocks));editorBlockCount=redoCounts[redoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
+static bool saveEditorBlocks(int projectIndex){
+ char json[24576];size_t used=0;json[0]=0;
+ for(int i=0;i<editorBlockCount;i++){
+  char id[16];snprintf(id,sizeof(id),"b%03d",i+1);
+  int n=snprintf(json+used,sizeof(json)-used,"%s\\"%s\\":{\\"opcode\\":\\"%s\\",\\"next\\":%s,\\"parent\\":%s,\\"inputs\\":{%s},\\"fields\\":{},\\"shadow\\":false,\\"topLevel\\":%s,\\"x\\":%d,\\"y\\":%d}",
+   i?",":"",id,editorBlocks[i].opcode,i+1<editorBlockCount?"\\"b002\\"":"null",i?"\\"b001\\"":"null",editorBlocks[i].inputs,i?"false":"true",editorBlocks[i].x,editorBlocks[i].y);
+  if(n<0||(size_t)n>=sizeof(json)-used)return false;used+=(size_t)n;
+ }
+ return scratchProjectSaveBlocks(projectIndex,json);
+}
+static void drawWorkspaceBlock(SDL_Renderer*r,int x,int y,int w,const char*title,SDL_Color color,bool selected){
+ rect(r,x,y,w,48,color);rect(r,x,y,w,48,selected?C(35,45,60):C(0,0,0),true);
+ rect(r,x+18,y-5,34,10,color);rect(r,x+18,y-5,34,10,selected?C(35,45,60):C(0,0,0),true);
+ rect(r,x+18,y+43,34,10,color);rect(r,x+18,y+43,34,10,selected?C(35,45,60):C(0,0,0),true);
+ label(r,title,x+12,y+20,1,C(255,255,255));
+}
+
 static void drawCatSprite(SDL_Renderer*r,int cx,int cy,int scale){
  SDL_Color fur=C(245,153,48);
  rect(r,cx-31*scale,cy-12*scale,62*scale,52*scale,fur);
