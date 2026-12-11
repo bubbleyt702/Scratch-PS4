@@ -2,20 +2,21 @@
 
 A native C++ Scratch-style editor for jailbroken PlayStation 4. The application is designed to work offline and does not use a browser engine, WebKit, Chromium, HTML, or a remote editor.
 
-## Current milestone: v0.2
+## Current milestone: v0.3
 
-The native project browser and offline project creation flow are now implemented in source.
+The native project browser, offline project creation flow, stage renderer and basic sprite system are implemented in source.
 
 Implemented in this milestone:
 - OpenOrbis + SDL2 PS4 application entry point.
 - 16:9 layout using a 1920×1080 logical canvas with proportional rendering from the 1280×720 design grid.
 - Scratch-inspired editor layout: category rail, block palette, scripts workspace, stage and sprite panel.
-- Native DualShock 4 navigation using the PS4 Pad API, including project selection and creation.
+- Native DualShock 4 navigation using the PS4 Pad API, including project selection, creation and sprite-panel selection.
+- Native stage rendering with a simple backdrop, Cat and Ball sprites, and an Add Sprite action.
 - Keyboard navigation events for development/testing.
 - PS4 application icon, Makefile and GitHub Actions PKG workflow.
 - Automatic release sequence: v0.1 through v0.10, then v1.0 through v1.12, then v2.0 and onward.
 
-Implemented in v0.2 source: local project listing, new project creation with a Scratch 3.0-shaped starter `project.json`, and opening locally stored project folders. SB3 ZIP extraction/import is not implemented yet; the browser labels it as in progress. Block editing, project serialization, sprite/costume editing and runtime execution remain future work. The v0.2 GitHub Actions build and real-console test are still required.
+Implemented in v0.2/v0.3 source: local project listing and creation, a starter Scratch-shaped `project.json`, a native stage backdrop, Cat and Ball sprite rendering, sprite selection and a basic Add Sprite action. SB3 ZIP extraction/import, full JSON parsing, editable sprite properties, costume loading, block editing, project serialization and runtime execution are not implemented yet. CI and console verification are tracked separately; the user has confirmed v0.2 works, while v0.3 still requires build and PS4 testing.
 
 ## Native-only requirement
 
