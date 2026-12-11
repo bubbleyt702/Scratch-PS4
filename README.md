@@ -2,20 +2,20 @@
 
 A native C++ Scratch-style editor for jailbroken PlayStation 4. The application is designed to work offline and does not use a browser engine, WebKit, Chromium, HTML, or a remote editor.
 
-## Current milestone: v0.1
+## Current milestone: v0.2
 
-The first native application shell is now in the repository.
+The native project browser and offline project creation flow are now implemented in source.
 
 Implemented in this milestone:
 - OpenOrbis + SDL2 PS4 application entry point.
-- Native SDL2 rendering at a 1280×720 logical resolution.
+- 16:9 layout using a 1920×1080 logical canvas with proportional rendering from the 1280×720 design grid.
 - Scratch-inspired editor layout: category rail, block palette, scripts workspace, stage and sprite panel.
-- Native DualShock 4 navigation using the PS4 Pad API.
+- Native DualShock 4 navigation using the PS4 Pad API, including project selection and creation.
 - Keyboard navigation events for development/testing.
 - PS4 application icon, Makefile and GitHub Actions PKG workflow.
 - Automatic release sequence: v0.1 through v0.10, then v1.0 through v1.12, then v2.0 and onward.
 
-Not implemented yet: block dragging/snapping, real project editing, SB3 parsing or saving, sprite/costume editing, and Scratch runtime execution. The v0.1 screen is an interface/input foundation, not a completed Scratch editor. The first GitHub Actions build and real-console test are still required.
+Implemented in v0.2 source: local project listing, new project creation with a Scratch 3.0-shaped starter `project.json`, and opening locally stored project folders. SB3 ZIP extraction/import is not implemented yet; the browser labels it as in progress. Block editing, project serialization, sprite/costume editing and runtime execution remain future work. The v0.2 GitHub Actions build and real-console test are still required.
 
 ## Native-only requirement
 
