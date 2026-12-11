@@ -38,9 +38,14 @@ Not implemented in v0.2: `.sb3` ZIP extraction/import, full JSON parsing, rename
 
 ## v0.3 — stage and sprites
 
-- Stage backdrop and sprite rendering.
-- Costume/media loading.
-- Sprite selection and properties.
+Implemented in source:
+- Native SDL2 stage backdrop and sprite drawing; no web renderer or external media dependency.
+- Cat sprite rendered on the stage.
+- Add Sprite action creates a second built-in Ball sprite.
+- Sprite-panel navigation and selection for the available sprites.
+- Basic sprite cards show name and placeholder X/Y/size properties.
+
+Not implemented yet: loading costume/media files, editing coordinates/size/direction, saving sprite state into project JSON, or full Scratch costume/backdrop behavior. These remain part of the pre-v1.0 editor scope.
 
 ## v0.4 — block palette and workspace
 
