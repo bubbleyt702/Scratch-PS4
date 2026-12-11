@@ -93,9 +93,9 @@ static bool saveEditorBlocks(int projectIndex){
  char json[24576];size_t used=0;json[0]=0;
  for(int i=0;i<editorBlockCount;i++){
   char id[16],nextRef[16],parentRef[16];snprintf(id,sizeof(id),"b%03d",i+1);
-  if(i+1<editorBlockCount)snprintf(nextRef,sizeof(nextRef),"\\\"b%03d\\\"",i+2);else strcpy(nextRef,"null");
-  if(i>0)snprintf(parentRef,sizeof(parentRef),"\\\"b%03d\\\"",i);else strcpy(parentRef,"null");
-  int n=snprintf(json+used,sizeof(json)-used,"%s\\\"%s\\\":{\\\"opcode\\\":\\\"%s\\\",\\\"next\\\":%s,\\\"parent\\\":%s,\\\"inputs\\\":{%s},\\\"fields\\\":{},\\\"shadow\\\":false,\\\"topLevel\\\":%s,\\\"x\\\":%d,\\\"y\\\":%d}",
+  if(i+1<editorBlockCount)snprintf(nextRef,sizeof(nextRef),"\"b%03d\"",i+2);else strcpy(nextRef,"null");
+  if(i>0)snprintf(parentRef,sizeof(parentRef),"\"b%03d\"",i);else strcpy(parentRef,"null");
+  int n=snprintf(json+used,sizeof(json)-used,"%s\"%s\":{\"opcode\":\"%s\",\"next\":%s,\"parent\":%s,\"inputs\":{%s},\"fields\":{},\"shadow\":false,\"topLevel\":%s,\"x\":%d,\"y\":%d}",
    i?",":"",id,editorBlocks[i].opcode,nextRef,parentRef,editorBlocks[i].inputs,i?"false":"true",editorBlocks[i].x,editorBlocks[i].y);
   if(n<0||(size_t)n>=sizeof(json)-used)return false;used+=(size_t)n;
  }
