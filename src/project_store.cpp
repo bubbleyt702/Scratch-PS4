@@ -45,8 +45,8 @@ bool scratchProjectSaveBlocks(int index,const char* blocksJson){
  char jf[384],tmp[400];snprintf(jf,sizeof(jf),"%s/project.json",p->path);snprintf(tmp,sizeof(tmp),"%s.tmp",jf);
  FILE*f=fopen(jf,"rb");if(!f)return false;
  char input[65536];size_t n=fread(input,1,sizeof(input)-1,f);fclose(f);input[n]=0;
- const char*needle="\\"blocks\\":{}";char*pos=strstr(input,needle);if(!pos)return false;
- char output[65536];size_t prefix=(size_t)(pos-input);int wrote=snprintf(output,sizeof(output),"%.*s\\"blocks\\":{%s}%s",(int)prefix,input,blocksJson,pos+strlen(needle));
+ const char*needle="\"blocks\":{}";char*pos=strstr(input,needle);if(!pos)return false;
+ char output[65536];size_t prefix=(size_t)(pos-input);int wrote=snprintf(output,sizeof(output),"%.*s\"blocks\":{%s}%s",(int)prefix,input,blocksJson,pos+strlen(needle));
  if(wrote<0||(size_t)wrote>=sizeof(output))return false;
  f=fopen(tmp,"wb");if(!f)return false;bool ok=fwrite(output,1,(size_t)wrote,f)==(size_t)wrote;if(fclose(f)!=0)ok=false;
  if(!ok){unlink(tmp);return false;}if(rename(tmp,jf)!=0){unlink(tmp);return false;}return true;
