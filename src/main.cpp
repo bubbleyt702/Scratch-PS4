@@ -1,0 +1,112 @@
+#include <SDL2/SDL.h>
+#include <orbis/Pad.h>
+#include <orbis/UserService.h>
+#include <cstdio>
+#include <cstring>
+#include <cstdint>
+
+static const int W=1280, H=720;
+static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
+static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
+static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_Rect q{x,y,w,h};if(outline)SDL_RenderDrawRect(r,&q);else SDL_RenderFillRect(r,&q);}
+static const unsigned char* glyph(char ch){
+ static const unsigned char f[36][7]={
+ {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},
+ {31,16,16,30,1,1,30},{6,8,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,2,12},
+ {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},
+ {31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},
+ {17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},
+ {30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},
+ {17,17,17,17,17,17,14},{17,17,17,17,10,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31}
+ };
+ if(ch>='0'&&ch<='9')return f[ch-'0'];
+ if(ch>='A'&&ch<='Z')return f[10+ch-'A'];
+ static const unsigned char blank[7]={0,0,0,0,0,0,0};
+ static const unsigned char dash[7]={0,0,0,31,0,0,0},dot[7]={0,0,0,0,0,12,12},colon[7]={0,12,12,0,12,12,0},slash[7]={1,2,2,4,8,8,16},plus[7]={0,4,4,31,4,4,0};
+ switch(ch){case '-':return dash;case '.':return dot;case ':':return colon;case '/':return slash;case '+':return plus;default:return blank;}
+}
+static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);for(;*s;s++,x+=6*scale){char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)if(g[yy]&(1<<(4-xx))){SDL_Rect p{x+xx*scale,y+yy*scale,scale,scale};SDL_RenderFillRect(r,&p);}}}
+static void label(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){text(r,s,x,y,scale,c);}
+static const char* categories[]={"MOTION","LOOKS","SOUND","EVENTS","CONTROL","SENSING","OPERATORS","VARIABLES"};
+static const SDL_Color categoryColors[]={{76,151,255,255},{153,102,255,255},{207,74,217,255},{255,191,38,255},{255,171,25,255},{76,192,219,255},{89,192,89,255},{255,140,26,255}};
+static const char* blocks[8][6]={
+ {"MOVE 10 STEPS","TURN RIGHT 15","TURN LEFT 15","GO TO RANDOM","CHANGE X BY 10","CHANGE Y BY 10"},
+ {"SAY HELLO","THINK HELLO","SWITCH COSTUME","NEXT COSTUME","CHANGE SIZE","SHOW"},
+ {"PLAY SOUND","START SOUND","STOP ALL SOUNDS","CHANGE VOLUME","SET VOLUME","REST"},
+ {"WHEN FLAG CLICKED","WHEN KEY PRESSED","WHEN SPRITE CLICKED","BROADCAST","BROADCAST WAIT","WHEN I RECEIVE"},
+ {"WAIT 1 SECONDS","REPEAT 10","FOREVER","IF THEN","IF ELSE","STOP ALL"},
+ {"TOUCHING MOUSE","KEY PRESSED","MOUSE X","MOUSE Y","ASK AND WAIT","ANSWER"},
+ {"ADD","SUBTRACT","MULTIPLY","DIVIDE","PICK RANDOM","JOIN TEXT"},
+ {"SET VARIABLE","CHANGE VARIABLE","SHOW VARIABLE","HIDE VARIABLE","ADD TO LIST","DELETE FROM LIST"}
+};
+static void drawBlock(SDL_Renderer*r,int x,int y,int w,const char*s,SDL_Color c,bool selected){
+ rect(r,x,y,w,34,c);rect(r,x,y,w,34,selected?C(255,255,255):C(0,0,0),true);
+ rect(r,x+8,y+8,8,5,C(255,255,255));rect(r,x+20,y+8,8,5,C(255,255,255));
+ label(r,s,x+12,y+19,1,C(255,255,255));
+}
+static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
+ SDL_Color c=categoryColors[i];rect(r,x,y,116,48,selected?c:C(42,49,63));rect(r,x,y,116,48,selected?C(255,255,255):C(75,84,101),true);
+ rect(r,x+8,y+10,8,28,c);label(r,categories[i],x+22,y+19,1,C(255,255,255));
+}
+int main(int argc,char**argv){
+ (void)argc;(void)argv;logLine("SCRATCH_PS4_V0_1_ENTRY");
+ if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");for(;;)SDL_Delay(1000);}
+ OrbisUserServiceInitializeParams up{};up.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
+ int uid=-1;if(sceUserServiceInitialize(&up)!=0)logLine("USER_SERVICE_INIT_FAILED");
+ if(sceUserServiceGetInitialUser(&uid)!=0||uid<0)uid=-1;
+ if(scePadInit()!=0)logLine("PAD_INIT_FAILED");
+ int pad=-1;if(uid>=0)pad=scePadOpen(uid,ORBIS_PAD_PORT_TYPE_STANDARD,0,nullptr);
+ if(pad<0)logLine("PAD_OPEN_FAILED");else logLine("PAD_OPEN_OK");
+ SDL_Window*win=SDL_CreateWindow("Scratch PS4",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,W,H,SDL_WINDOW_SHOWN);
+ if(!win){logLine("WINDOW_FAILED");for(;;)SDL_Delay(1000);}
+ SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!r)r=SDL_CreateRenderer(win,-1,0);
+ if(!r){logLine("RENDERER_FAILED");for(;;)SDL_Delay(1000);}
+ SDL_RenderSetLogicalSize(r,W,H);
+ int zone=0,cat=0,block=0,sprite=0,tab=0;bool running=true;uint32_t prev=0;OrbisPadData pd{};
+ while(running){
+  SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){switch(e.key.keysym.sym){case SDLK_ESCAPE:running=false;break;case SDLK_LEFT:zone=(zone+3)%4;break;case SDLK_RIGHT:zone=(zone+1)%4;break;case SDLK_UP:if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_DOWN:if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;break;case SDLK_RETURN:if(zone==2)tab=(tab+1)%3;break;default:break;}}}
+  if(pad>=0&&scePadReadState(pad,&pd)==0){uint32_t b=pd.buttons,pressed=b&~prev;
+   if(pressed&ORBIS_PAD_BUTTON_LEFT)zone=(zone+3)%4;
+   if(pressed&ORBIS_PAD_BUTTON_RIGHT)zone=(zone+1)%4;
+   if(pressed&ORBIS_PAD_BUTTON_UP){if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;}
+   if(pressed&ORBIS_PAD_BUTTON_DOWN){if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;}
+   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(zone==2)tab=(tab+1)%3;logLine("CROSS_SELECT");}
+   if(pressed&ORBIS_PAD_BUTTON_CIRCLE){zone=1;logLine("CIRCLE_BACK");}
+   if(pressed&ORBIS_PAD_BUTTON_OPTIONS){logLine("OPTIONS_EXIT");running=false;}
+   prev=b;
+  }
+  rect(r,0,0,W,H,C(245,247,250));
+  rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
+  rect(r,12,10,34,34,C(76,151,255));label(r,"S",22,18,3,C(255,255,255));label(r,"SCRATCH",56,17,3,C(48,54,64));label(r,"PS4 NATIVE EDITOR",190,22,1,C(105,112,124));
+  rect(r,1012,10,112,32,C(238,242,247));label(r,"V0.1",1044,21,2,C(70,80,95));rect(r,1136,10,132,32,C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
+  // category rail
+  rect(r,0,54,132,666,C(38,44,56));
+  for(int i=0;i<8;i++)drawCat(r,8,68+i*54,zone==0&&cat==i,i);
+  // block palette
+  rect(r,132,54,250,666,C(250,251,253));rect(r,132,54,250,34,C(255,255,255));label(r,categories[cat],148,66,2,categoryColors[cat]);
+  for(int i=0;i<6;i++)drawBlock(r,146,104+i*48,220,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
+  label(r,"BLOCK PALETTE",148,410,1,C(130,137,148));label(r,"V0.1 PREVIEW",148,432,1,C(130,137,148));
+  // scripts workspace
+  rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,34,C(247,248,250));label(r,"CODE",400,66,2,C(65,72,82));label(r,"COSTUMES",478,68,1,C(140,146,156));label(r,"SOUNDS",568,68,1,C(140,146,156));
+  for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)rect(r,x,y,1,1,C(226,230,235));
+  rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);
+  label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A BLOCK TO BEGIN",448,192,1,C(130,139,151));
+  // stage and sprite area
+  rect(r,902,54,378,666,C(247,248,250));rect(r,902,54,378,34,C(255,255,255));label(r,"STAGE",920,66,2,C(65,72,82));label(r,"X 480  Y 360",1150,69,1,C(130,137,148));
+  rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
+  // simple native Scratch-cat placeholder
+  SDL_SetRenderDrawColor(r,245,150,45,255);SDL_Rect body{1054,188,76,92};SDL_RenderFillRect(r,&body);SDL_Rect head{1060,153,64,62};SDL_RenderFillRect(r,&head);
+  SDL_SetRenderDrawColor(r,255,255,255,255);SDL_Rect eye1{1074,173,9,12},eye2{1100,173,9,12};SDL_RenderFillRect(r,&eye1);SDL_RenderFillRect(r,&eye2);
+  rect(r,1077,177,4,6,C(40,45,55));rect(r,1103,177,4,6,C(40,45,55));
+  label(r,"SPRITES",920,382,2,C(65,72,82));rect(r,920,410,342,88,C(255,255,255));rect(r,920,410,342,88,zone==3&&sprite==0?C(76,151,255):C(220,225,232),true);rect(r,936,425,52,52,C(255,211,122));label(r,"CAT",1002,438,2,C(65,72,82));label(r,"X 0  Y 0",1002,464,1,C(130,137,148));
+  rect(r,920,512,342,54,C(255,255,255));rect(r,920,512,342,54,zone==3&&sprite==1?C(76,151,255):C(220,225,232),true);label(r,"+ ADD SPRITE",1002,533,2,C(76,151,255));
+  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD NAVIGATE   X SELECT   O BACK   OPTIONS EXIT",18,701,1,C(225,231,239));label(r,"NATIVE BUILD  |  OFFLINE FIRST",948,701,1,C(145,157,174));
+  // focus indicator for active region
+  if(zone==0){rect(r,4,64,124,8,C(255,255,255),true);}
+  if(zone==1){rect(r,138,100+block*48,236,40,C(40,90,150),true);}
+  if(zone==2){rect(r,386,58,512,26,C(76,151,255),true);}
+  if(zone==3){rect(r,916,406+sprite*102,350,96,C(76,151,255),true);}
+  SDL_RenderPresent(r);SDL_Delay(16);
+ }
+ logLine("UI_LOOP_EXITED");if(pad>=0)scePadClose(pad);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();logLine("CLEAN_EXIT");for(;;)SDL_Delay(1000);
+}
