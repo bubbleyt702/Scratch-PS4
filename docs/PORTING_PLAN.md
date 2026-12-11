@@ -1,136 +1,95 @@
-# Native Scratch PS4 porting plan
+# Native Scratch PS4 development plan
 
-## Non-negotiable target
+## Non-negotiable architecture
 
-Build a **native C++ Scratch editor for PS4**. Do not use WebKit, Chromium, an embedded browser, HTML, React, or the Scratch web GUI as the application interface.
+- Native C++ application for PS4.
+- SDL2 for native drawing and controller input.
+- No browser, WebKit, Chromium, HTML UI, React, or embedded web content.
+- Scratch 3.0-inspired editor workflow recreated with native UI components.
+- Offline-first local project storage.
+- Do not call a feature complete until it works in the built application and is checked on the PS4.
 
-A project player alone is not sufficient. The finished application must let users author and edit Scratch projects on the console.
+## v0.1 — native editor shell
 
-## Architecture
+Implemented in source:
+- SDL2 application entry point and 1280×720 layout.
+- Scratch-inspired top bar, category rail, block palette, scripts workspace, stage and sprite panel.
+- Native PS4 Pad API input for DualShock 4 navigation.
+- Keyboard event navigation for development.
+- PS4 Makefile, app icon and GitHub Actions build/release workflow.
 
-### 1. Native application
+Still to verify:
+- GitHub Actions compilation and PKG validation.
+- Installation and launch on the user's PS4 Slim 12.52.
+- Actual controller navigation and stable rendering on console.
 
-- C++ application built for PS4 with the OpenOrbis toolchain.
-- Use the PS4 Calculator repository as the known build/package reference.
-- SDL2 is a candidate for drawing, controller input and audio, but verify the exact PS4 port and link setup before adopting it.
-- Render the entire editor UI natively.
-- Target 1080p TV use and DualShock 4 navigation.
-- Add optional USB mouse and keyboard support where the PS4 APIs and SDL backend permit it.
+v0.1 is only the native UI/input foundation. It is not yet a functional Scratch editor.
 
-### 2. Native editor UI
+## v0.2 — project browser and archive reader
 
-Implement independent native panels:
-- Top toolbar: project name, save, undo, redo, run and stop.
-- Block category and block palette.
-- Script workspace with pan, zoom, drag, snap and block connections.
-- Stage preview with green-flag and stop controls.
-- Sprite list and sprite properties.
-- Costume/backdrop and sound editors.
-- Variables and lists panels.
+- Native project browser and create/open/rename/delete flows.
+- ZIP archive reader and SB3 project JSON parser.
+- Asset inventory and safe extraction.
+- Preserve unknown project JSON fields.
 
-The first editor should use a deliberately small, readable block set and expand toward Scratch 3 opcode coverage. Block shapes, colors and connectors should be data-driven rather than hard-coded separately for every block.
+## v0.3 — stage and sprites
 
-### 3. Runtime foundation
+- Stage backdrop and sprite rendering.
+- Costume/media loading.
+- Sprite selection and properties.
 
-Evaluate the C++ runtime in ScratchEverywhere/ScratchEverywhere. It already has a PS4 target and is designed to execute Scratch 3 projects. Integrate it behind a clean project/runtime interface if its current PS4 build and license permit.
+## v0.4 — block palette and workspace
 
-Important distinction: Scratch Everywhere supplies runtime functionality, not the full visual editor. We must implement the editor, project authoring, and the bridge between edited block graphs and runtime data ourselves.
-
-Do not assume every Scratch opcode, extension, audio effect or renderer feature is supported. Maintain an explicit compatibility matrix and test projects on the PS4.
-
-### 4. Native project model and .sb3
-
-A Scratch 3 `.sb3` is a ZIP archive with project JSON and media files. Implement:
-- ZIP read/write.
-- JSON parse/serialize.
-- Asset extraction and stable asset references.
-- Sprite/target, block graph, variable/list, costume and sound models.
-- Preservation of unrecognized fields and opcodes during load/save.
-- Atomic save and rolling backups.
-
-Planned data root:
-
-```
-/data/Scratch-PS4/
-  Projects/
-  Backups/
-  Assets/
-  Settings/
-  Cache/
-```
-
-## Milestones
-
-### v0.1 — native app proof
-- Verify Calculator-based OpenOrbis build workflow.
-- Create a native SDL2/C++ screen with controller input.
-- Confirm drawing, frame timing and input on PS4.
-- No browser or WebKit dependencies.
-
-### v0.2 — project browser and archive
-- Native project browser.
-- Create a blank project.
-- Read a known-good `.sb3` archive and parse project JSON.
-- Preserve and list embedded assets.
-
-### v0.3 — stage and sprites
-- Draw stage backdrop and sprites.
-- Load bitmap assets and establish vector asset strategy.
-- Select and reorder sprites.
-
-### v0.4 — visual block editor
-- Native block palette and category selection.
+- Category filtering and block palette.
 - Workspace pan/zoom.
-- Drag blocks, snap connections and show valid connection feedback.
+- Native drag interaction and block placement.
 
-### v0.5 — authoring model
-- Block graph model for inputs, fields, shadows and next/parent links.
-- Edit, duplicate and delete blocks.
-- Undo/redo.
-- Serialize edited block graphs into Scratch project JSON.
+## v0.5 — block graph editing
 
-### v0.6 — runtime integration
-- Build or adapt Scratch Everywhere's PS4 C++ runtime.
-- Run a loaded project from the native editor.
-- Map editor project model to runtime model.
-- Test variables, control flow, operators, events, motion, looks and sound.
+- Inputs, fields, shadows, next/parent and connection models.
+- Valid connection feedback and snapping.
+- Duplicate/delete and undo/redo.
+- Serialize block graphs into Scratch project JSON.
 
-### v0.7 — persistence
-- Save and reopen edited projects.
-- Import/export standard `.sb3`.
-- Backups and crash-safe writes.
+## v0.6 — runtime integration
 
-### v0.8 — remaining editor panels
-- Costumes and backdrops.
-- Sounds.
+Evaluate the C++ Scratch Everywhere runtime as an execution library. It is a runtime foundation, not a visual editor. Confirm the current PS4 build configuration, public APIs and LGPL-3.0 obligations before integration.
+
+## v0.7 — project persistence
+
+- Save/reopen projects.
+- SB3 import/export.
+- Atomic writes and rolling backups.
+
+## v0.8 — remaining editor tools
+
+- Costumes, backdrops and sound editing.
 - Variables and lists.
 - Sprite properties and project settings.
 
-### v0.9 — usability and compatibility
-- DualShock 4 navigation and pointer mode.
-- USB keyboard/mouse where supported.
-- Test a broad set of Scratch projects.
-- Track unsupported blocks and runtime differences.
+## v0.9 — compatibility and usability
 
-### v0.10 — native editor candidate
-- All core authoring flows connected.
-- No browser dependencies.
-- Full offline workflow.
+- Controller-first navigation and pointer mode.
+- Keyboard/mouse support only where the PS4 backend supports it.
+- Broad project compatibility tests and explicit unsupported-block reporting.
 
-### v1.0 — console-verified release
-- Install and test on the user's PS4 Slim firmware 12.52.
-- Verify create, edit, run, save, reopen, import and export.
-- Only mark features working after the user confirms console testing.
+## v0.10 — complete editor candidate
 
-## Risks
+All core authoring flows connected. The target is to complete the editor before v1.0, not to postpone major features to v1.x.
 
-1. **Scope:** Scratch's editor is a large product. A complete native editor is a substantial C++ implementation, not a quick wrapper.
-2. **Runtime compatibility:** Scratch Everywhere is a work-in-progress runtime. Its supported opcode and platform feature set must be checked against the current source.
-3. **.sb3 fidelity:** Saving must not silently discard project fields that the native editor does not yet understand.
-4. **PS4 resources:** Stage rendering, media decoding and large projects need memory/performance testing.
-5. **Input:** A controller-first interface is required; a pointer-only desktop design would be unsuitable.
-6. **Licensing:** Preserve LGPL-3.0 notices and source obligations for any Scratch Everywhere code reused or modified.
+## v1.0 — first console-verified complete milestone
 
-## Current status
+Verify on the user's PS4:
+- Create, open, edit and run a project.
+- Save and reopen without data loss.
+- Import and export SB3.
+- Use stage, sprites, costumes, sounds, variables and lists.
+- Confirm controller usability and offline operation.
 
-Planning/architecture only. The native editor UI, project model, archive layer, runtime bridge and PKG have not yet been implemented or tested.
+## Project data layout
+
+Planned data root: /data/Scratch-PS4/ with Projects, Backups, Assets, Settings and Cache subfolders.
+
+## Build and testing rules
+
+Use the PS4 Calculator project as the reference for the OpenOrbis/SDL2 build and packaging setup. CI success is not console success. Preserve the user's PS4 error/fix history and only mark fixes verified after the user tests them.
