@@ -50,7 +50,7 @@ static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
  rect(r,x+8,y+10,8,28,c);label(r,categories[i],x+22,y+19,1,C(255,255,255));
 }
 
-struct EditorBlock { char opcode[48]; char title[64]; char inputs[160]; int parent; int next; int x; int y; };
+struct EditorBlock { char opcode[48]; char title[64]; char inputs[160]; int parent; int next; int x; int y; int category; };
 static EditorBlock editorBlocks[64];
 static int editorBlockCount=0, selectedEditorBlock=0;
 static EditorBlock undoHistory[16][64], redoHistory[16][64];
@@ -66,14 +66,14 @@ static const char* blockOpcodes[8][6]={
  {"data_setvariableto","data_changevariableby","data_showvariable","data_hidevariable","data_addtolist","data_deleteoflist"}
 };
 static const char* blockInputs[8][6]={
- {"\\"STEPS\\":[1,[4,\\"10\\"]]","\\"DEGREES\\":[1,[4,\\"15\\"]]","\\"DEGREES\\":[1,[4,\\"15\\"]]","{}","\\"DX\\":[1,[4,\\"10\\"]]","\\"DY\\":[1,[4,\\"10\\"]]"},
- {"\\"MESSAGE\\":[1,[10,\\"Hello!\\"]]","\\"MESSAGE\\":[1,[10,\\"Hmm...\\"]]","{}","{}","\\"CHANGE\\":[1,[4,\\"10\\"]]","{}"},
- {"{}","{}","{}","\\"VOLUME\\":[1,[4,\\"-10\\"]]","\\"VOLUME\\":[1,[4,\\"100\\"]]","\\"DURATION\\":[1,[4,\\"1\\"]]" },
- {"{}","{}","{}","{}","{}","{}"},
- {"\\"DURATION\\":[1,[4,\\"1\\"]]","\\"TIMES\\":[1,[4,\\"10\\"]]","{}","{}","{}","{}"},
- {"\\"TOUCHINGOBJECTMENU\\":[1,[10,\\"_mouse_\\"]]","\\"KEY_OPTION\\":[1,[10,\\"space\\"]]","{}","{}","\\"QUESTION\\":[1,[10,\\"What's your name?\\"]]","{}"},
- {"\\"NUM1\\":[1,[4,\\"1\\"]],\\"NUM2\\":[1,[4,\\"2\\"]]","\\"NUM1\\":[1,[4,\\"2\\"]],\\"NUM2\\":[1,[4,\\"1\\"]]","\\"NUM1\\":[1,[4,\\"2\\"]],\\"NUM2\\":[1,[4,\\"3\\"]]","\\"NUM1\\":[1,[4,\\"6\\"]],\\"NUM2\\":[1,[4,\\"2\\"]]","\\"FROM\\":[1,[4,\\"1\\"]],\\"TO\\":[1,[4,\\"10\\"]]","\\"STRING1\\":[1,[10,\\"Hello \\"]],\\"STRING2\\":[1,[10,\\"world\\"]]"},
- {"\\"VALUE\\":[1,[10,\\"0\\"]]","\\"VALUE\\":[1,[10,\\"1\\"]]","{}","{}","{}","{}"}
+ {R"JSON("STEPS":[1,[4,"10"]])JSON",R"JSON("DEGREES":[1,[4,"15"]])JSON",R"JSON("DEGREES":[1,[4,"15"]])JSON","",R"JSON("DX":[1,[4,"10"]])JSON",R"JSON("DY":[1,[4,"10"]])JSON"},
+ {R"JSON("MESSAGE":[1,[10,"Hello!"]])JSON",R"JSON("MESSAGE":[1,[10,"Hmm..."]])JSON","","",R"JSON("CHANGE":[1,[4,"10"]])JSON",""},
+ {"","","",R"JSON("VOLUME":[1,[4,"-10"]])JSON",R"JSON("VOLUME":[1,[4,"100"]])JSON",R"JSON("DURATION":[1,[4,"1"]])JSON"},
+ {"","","","","",""},
+ {R"JSON("DURATION":[1,[4,"1"]])JSON",R"JSON("TIMES":[1,[4,"10"]])JSON","","","",""},
+ {R"JSON("TOUCHINGOBJECTMENU":[1,[10,"_mouse_"]])JSON",R"JSON("KEY_OPTION":[1,[10,"space"]])JSON","","",R"JSON("QUESTION":[1,[10,"What's your name?"]])JSON",""},
+ {R"JSON("NUM1":[1,[4,"1"]],"NUM2":[1,[4,"2"]])JSON",R"JSON("NUM1":[1,[4,"2"]],"NUM2":[1,[4,"1"]])JSON",R"JSON("NUM1":[1,[4,"2"]],"NUM2":[1,[4,"3"]])JSON",R"JSON("NUM1":[1,[4,"6"]],"NUM2":[1,[4,"2"]])JSON",R"JSON("FROM":[1,[4,"1"]],"TO":[1,[4,"10"]])JSON",R"JSON("STRING1":[1,[10,"Hello "]],"STRING2":[1,[10,"world"]])JSON"},
+ {R"JSON("VALUE":[1,[10,"0"]])JSON",R"JSON("VALUE":[1,[10,"1"]])JSON","","","",""}
 };
 static void saveUndo(){
  if(undoSize==16){for(int i=1;i<16;i++){memcpy(undoHistory[i-1],undoHistory[i],sizeof(editorBlocks));undoCounts[i-1]=undoCounts[i];}undoSize=15;}
@@ -82,7 +82,7 @@ static void saveUndo(){
 static void rebuildBlockLinks(){for(int i=0;i<editorBlockCount;i++){editorBlocks[i].parent=i?i-1:-1;editorBlocks[i].next=i+1<editorBlockCount?i+1:-1;editorBlocks[i].x=40;editorBlocks[i].y=45+i*58;}}
 static void addEditorBlock(int category,int index){
  if(editorBlockCount>=64)return;saveUndo();EditorBlock &b=editorBlocks[editorBlockCount];memset(&b,0,sizeof(b));
- snprintf(b.opcode,sizeof(b.opcode),"%s",blockOpcodes[category][index]);snprintf(b.title,sizeof(b.title),"%s",blocks[category][index]);snprintf(b.inputs,sizeof(b.inputs),"%s",blockInputs[category][index]);
+ snprintf(b.opcode,sizeof(b.opcode),"%s",blockOpcodes[category][index]);snprintf(b.title,sizeof(b.title),"%s",blocks[category][index]);snprintf(b.inputs,sizeof(b.inputs),"%s",blockInputs[category][index]);b.category=category;
  editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();
 }
 static void duplicateEditorBlock(){if(editorBlockCount>=64||editorBlockCount==0)return;saveUndo();int src=selectedEditorBlock;if(src<0||src>=editorBlockCount)src=editorBlockCount-1;editorBlocks[editorBlockCount]=editorBlocks[src];editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
@@ -92,9 +92,11 @@ static void redoEditor(){if(!redoSize)return;if(undoSize<16){memcpy(undoHistory[
 static bool saveEditorBlocks(int projectIndex){
  char json[24576];size_t used=0;json[0]=0;
  for(int i=0;i<editorBlockCount;i++){
-  char id[16];snprintf(id,sizeof(id),"b%03d",i+1);
-  int n=snprintf(json+used,sizeof(json)-used,"%s\\"%s\\":{\\"opcode\\":\\"%s\\",\\"next\\":%s,\\"parent\\":%s,\\"inputs\\":{%s},\\"fields\\":{},\\"shadow\\":false,\\"topLevel\\":%s,\\"x\\":%d,\\"y\\":%d}",
-   i?",":"",id,editorBlocks[i].opcode,i+1<editorBlockCount?"\\"b002\\"":"null",i?"\\"b001\\"":"null",editorBlocks[i].inputs,i?"false":"true",editorBlocks[i].x,editorBlocks[i].y);
+  char id[16],nextRef[16],parentRef[16];snprintf(id,sizeof(id),"b%03d",i+1);
+  if(i+1<editorBlockCount)snprintf(nextRef,sizeof(nextRef),"\\\"b%03d\\\"",i+2);else strcpy(nextRef,"null");
+  if(i>0)snprintf(parentRef,sizeof(parentRef),"\\\"b%03d\\\"",i);else strcpy(parentRef,"null");
+  int n=snprintf(json+used,sizeof(json)-used,"%s\\\"%s\\\":{\\\"opcode\\\":\\\"%s\\\",\\\"next\\\":%s,\\\"parent\\\":%s,\\\"inputs\\\":{%s},\\\"fields\\\":{},\\\"shadow\\\":false,\\\"topLevel\\\":%s,\\\"x\\\":%d,\\\"y\\\":%d}",
+   i?",":"",id,editorBlocks[i].opcode,nextRef,parentRef,editorBlocks[i].inputs,i?"false":"true",editorBlocks[i].x,editorBlocks[i].y);
   if(n<0||(size_t)n>=sizeof(json)-used)return false;used+=(size_t)n;
  }
  return scratchProjectSaveBlocks(projectIndex,json);
@@ -138,16 +140,34 @@ int main(int argc,char**argv){
  if(!win){logLine("WINDOW_FAILED");for(;;)SDL_Delay(1000);}
  SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!r)r=SDL_CreateRenderer(win,-1,0);
  if(!r){logLine("RENDERER_FAILED");for(;;)SDL_Delay(1000);}
- SDL_RenderSetLogicalSize(r,W,H);SDL_RenderSetScale(r,1.5f,1.5f);
+ SDL_RenderSetLogicalSize(r,1280,720);
  int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=true;int browserFocus=0,projectIndex=0;scratchProjectsRefresh();uint32_t prev=0;OrbisPadData pd{};
  while(running){
-  SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){switch(e.key.keysym.sym){case SDLK_ESCAPE:running=false;break;case SDLK_LEFT:if(browser)browserFocus=0;else zone=(zone+3)%4;break;case SDLK_RIGHT:if(browser)browserFocus=1;else zone=(zone+1)%4;break;case SDLK_UP:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);break;case SDLK_DOWN:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);break;case SDLK_RETURN:if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;}}else if(scratchProjectOpenable(projectIndex))browser=false;}else if(zone==2)tab=(tab+1)%3;break;default:break;}}}
+  SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){
+   switch(e.key.keysym.sym){
+    case SDLK_ESCAPE:running=false;break;
+    case SDLK_LEFT:if(browser)browserFocus=0;else zone=(zone+4)%5;break;
+    case SDLK_RIGHT:if(browser)browserFocus=1;else zone=(zone+1)%5;break;
+    case SDLK_UP:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+editorBlockCount-1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);break;
+    case SDLK_DOWN:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);break;
+    case SDLK_RETURN:if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;editorBlockCount=0;undoSize=redoSize=0;}}else if(scratchProjectOpenable(projectIndex)){browser=false;editorBlockCount=0;undoSize=redoSize=0;}}else if(zone==1)addEditorBlock(cat,block);else if(zone==3&&sprite==spriteCount&&spriteCount<2){spriteCount++;sprite=1;}else if(zone==4){if(saveEditorBlocks(projectIndex))logLine("BLOCK_GRAPH_SAVED");else logLine("BLOCK_GRAPH_SAVE_FAILED");}break;
+    case SDLK_BACKSPACE:if(!browser&&zone==2)deleteEditorBlock();break;
+    case SDLK_d:if(!browser&&zone==2)duplicateEditorBlock();break;
+    case SDLK_z:if(!browser)undoEditor();break;
+    case SDLK_y:if(!browser)redoEditor();break;
+    default:break;
+   }
+  }}
   if(pad>=0&&scePadReadState(pad,&pd)==0){uint32_t b=pd.buttons,pressed=b&~prev;
-   if(pressed&ORBIS_PAD_BUTTON_LEFT){if(browser)browserFocus=0;else zone=(zone+3)%4;}
-   if(pressed&ORBIS_PAD_BUTTON_RIGHT){if(browser)browserFocus=1;else zone=(zone+1)%4;}
-   if(pressed&ORBIS_PAD_BUTTON_UP){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==3)sprite=(sprite+1)%2;}
-   if(pressed&ORBIS_PAD_BUTTON_DOWN){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==3)sprite=(sprite+1)%2;}
-   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;}}else if(scratchProjectOpenable(projectIndex))browser=false;}else if(zone==2)tab=(tab+1)%3;else if(zone==3&&sprite==spriteCount&&spriteCount<2){spriteCount++;sprite=1;logLine("SPRITE_ADDED");}logLine("CROSS_SELECT");}
+   if(pressed&ORBIS_PAD_BUTTON_LEFT){if(browser)browserFocus=0;else zone=(zone+4)%5;}
+   if(pressed&ORBIS_PAD_BUTTON_RIGHT){if(browser)browserFocus=1;else zone=(zone+1)%5;}
+   if(pressed&ORBIS_PAD_BUTTON_UP){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+editorBlockCount-1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);}
+   if(pressed&ORBIS_PAD_BUTTON_DOWN){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);}
+   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;browser=false;editorBlockCount=0;undoSize=redoSize=0;}}else if(scratchProjectOpenable(projectIndex)){browser=false;editorBlockCount=0;undoSize=redoSize=0;}}else if(zone==1)addEditorBlock(cat,block);else if(zone==3&&sprite==spriteCount&&spriteCount<2){spriteCount++;sprite=1;}else if(zone==4){if(saveEditorBlocks(projectIndex))logLine("BLOCK_GRAPH_SAVED");else logLine("BLOCK_GRAPH_SAVE_FAILED");}}
+   if(pressed&ORBIS_PAD_BUTTON_TRIANGLE){if(!browser&&zone==2)duplicateEditorBlock();}
+   if(pressed&ORBIS_PAD_BUTTON_SQUARE){if(!browser&&zone==2)deleteEditorBlock();}
+   if(pressed&ORBIS_PAD_BUTTON_L1){if(!browser)undoEditor();}
+   if(pressed&ORBIS_PAD_BUTTON_R1){if(!browser)redoEditor();}
    if(pressed&ORBIS_PAD_BUTTON_CIRCLE){if(!browser){browser=true;scratchProjectsRefresh();}logLine("CIRCLE_BACK");}
    if(pressed&ORBIS_PAD_BUTTON_OPTIONS){logLine("OPTIONS_EXIT");running=false;}
    prev=b;
@@ -169,7 +189,7 @@ int main(int argc,char**argv){
   rect(r,0,0,W,H,C(245,247,250));
   rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
   rect(r,12,10,34,34,C(76,151,255));label(r,"S",22,18,3,C(255,255,255));label(r,"SCRATCH",56,17,3,C(48,54,64));label(r,"PS4 NATIVE EDITOR",190,22,1,C(105,112,124));
-  rect(r,1012,10,112,32,C(238,242,247));label(r,"V0.3",1044,21,2,C(70,80,95));rect(r,1136,10,132,32,C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
+  rect(r,1012,10,112,32,C(238,242,247));label(r,"V0.5",1044,21,2,C(70,80,95));rect(r,1136,10,132,32,zone==4?C(39,115,210):C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
   // category rail
   rect(r,0,54,132,666,C(38,44,56));
   for(int i=0;i<8;i++)drawCat(r,8,68+i*54,zone==0&&cat==i,i);
@@ -180,8 +200,9 @@ int main(int argc,char**argv){
   // scripts workspace
   rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,34,C(247,248,250));label(r,"CODE",400,66,2,C(65,72,82));label(r,"COSTUMES",478,68,1,C(140,146,156));label(r,"SOUNDS",568,68,1,C(140,146,156));
   for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)rect(r,x,y,1,1,C(226,230,235));
-  rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);
-  label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A BLOCK TO BEGIN",448,192,1,C(130,139,151));
+  if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"CHOOSE A PALETTE BLOCK",448,192,1,C(130,139,151));}
+  for(int i=0;i<editorBlockCount&&i<9;i++)drawWorkspaceBlock(r,424,122+i*60,420,editorBlocks[i].title,categoryColors[editorBlocks[i].category],i==selectedEditorBlock&&zone==2);
+  label(r,"BLOCKS:",400,678,1,C(115,125,140));char blockCountText[24];snprintf(blockCountText,sizeof(blockCountText),"%d / 64",editorBlockCount);label(r,blockCountText,458,678,1,C(115,125,140));
   // stage and sprite area
   rect(r,902,54,378,666,C(247,248,250));rect(r,902,54,378,34,C(255,255,255));label(r,"STAGE",920,66,2,C(65,72,82));label(r,"X 480  Y 360",1150,69,1,C(130,137,148));
   rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
@@ -193,11 +214,12 @@ int main(int argc,char**argv){
   rect(r,920,410,342,70,C(255,255,255));rect(r,920,410,342,70,zone==3&&sprite==0?C(76,151,255):C(220,225,232),true);rect(r,936,419,48,48,C(255,211,122));label(r,"CAT",1002,427,2,C(65,72,82));label(r,"X 0  Y 0  SIZE 100",1002,450,1,C(130,137,148));
   if(spriteCount>1){rect(r,920,486,342,70,C(255,255,255));rect(r,920,486,342,70,zone==3&&sprite==1?C(76,151,255):C(220,225,232),true);rect(r,936,495,48,48,C(111,207,137));label(r,"BALL",1002,503,2,C(65,72,82));label(r,"X 80  Y -40  SIZE 100",1002,526,1,C(130,137,148));}
   int addY=spriteCount>1?562:486;rect(r,920,addY,342,54,C(255,255,255));rect(r,920,addY,342,54,zone==3&&sprite==spriteCount?C(76,151,255):C(220,225,232),true);label(r,"+ ADD SPRITE",1002,addY+20,2,C(76,151,255));
-  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD NAVIGATE   X SELECT   O BACK   OPTIONS EXIT",18,701,1,C(225,231,239));label(r,"NATIVE STAGE + SPRITES  |  OFFLINE FIRST",900,701,1,C(145,157,174));
+  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD MOVE   X ADD   TRIANGLE DUPLICATE   SQUARE DELETE   L1/R1 UNDO/REDO",18,701,1,C(225,231,239));label(r,"O BACK   SAVE TO PROJECT",900,701,1,C(145,157,174));
   // focus indicator for active region
   if(zone==0){rect(r,4,64,124,8,C(255,255,255),true);}
   if(zone==1){rect(r,138,100+block*48,236,40,C(40,90,150),true);}
   if(zone==2){rect(r,386,58,512,26,C(76,151,255),true);}
+  if(zone==4){rect(r,1132,6,140,40,C(255,255,255),true);}
   if(zone==3){int fy=sprite==0?406:(sprite==1&&spriteCount>1?482:(spriteCount>1?558:482));rect(r,916,fy,350,76,C(76,151,255),true);}
   SDL_RenderPresent(r);SDL_Delay(16);
  }
