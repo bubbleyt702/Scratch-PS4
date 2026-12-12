@@ -6,7 +6,8 @@
 #include <cstdint>
 #include "project_store.h"
 
-static const int W=1920, H=1080;
+static const int W=1280, H=720;
+static const int WINDOW_W=1920, WINDOW_H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
 static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
 static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_Rect q{x,y,w,h};if(outline)SDL_RenderDrawRect(r,&q);else SDL_RenderFillRect(r,&q);}
@@ -26,7 +27,47 @@ static const unsigned char* glyph(char ch){
  static const unsigned char dash[7]={0,0,0,31,0,0,0},dot[7]={0,0,0,0,0,12,12},colon[7]={0,12,12,0,12,12,0},slash[7]={1,2,2,4,8,8,16},plus[7]={0,4,4,31,4,4,0};
  switch(ch){case '-':return dash;case '.':return dot;case ':':return colon;case '/':return slash;case '+':return plus;default:return blank;}
 }
-static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);for(;*s;s++,x+=6*scale){char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)if(g[yy]&(1<<(4-xx))){SDL_Rect p{x+xx*scale,y+yy*scale,scale,scale};SDL_RenderFillRect(r,&p);}}}
+static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
+ SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
+ for(;*s;s++,x+=6*scale){
+  char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);
+  for(int yy=0;yy<7;yy++){
+   int xx=0;
+   while(xx<5){
+    while(xx<5&&!(g[yy]&(1<<(4-xx))))xx++;
+    int start=xx;
+    while(xx<5&&(g[yy]&(1<<(4-xx))))xx++;
+    if(start<xx)SDL_RenderDrawLine(r,x+start*scale,y+yy*scale,x+xx*scale-1,y+yy*scale);
+   }
+  }
+ }
+}
+static int displayedFps=0;
+static uint64_t fpsWindowStart=0;
+static unsigned int fpsFrameCount=0;
+static void drawFps(SDL_Renderer*r,int x,int y){
+ uint64_t now=SDL_GetPerformanceCounter();
+ if(!fpsWindowStart)fpsWindowStart=now;
+ fpsFrameCount++;
+ uint64_t elapsed=now-fpsWindowStart,frequency=SDL_GetPerformanceFrequency();
+ if(elapsed>=frequency){
+  displayedFps=(int)((uint64_t)fpsFrameCount*frequency/elapsed);
+  fpsFrameCount=0;fpsWindowStart=now;
+ }
+ char value[24];snprintf(value,sizeof(value),"FPS %d",displayedFps);
+ rect(r,x-8,y-5,82,24,C(34,42,55));
+ label(r,value,x,y,1,C(120,235,155));
+}
+static void paceFrame(uint64_t frameStart,bool vsync){
+ if(vsync)return;
+ const uint64_t frequency=SDL_GetPerformanceFrequency();
+ const uint64_t target=(frequency*1000ULL)/60ULL;
+ uint64_t now=SDL_GetPerformanceCounter();
+ if(now-frameStart<target){
+  uint64_t remaining=target-(now-frameStart);
+  if(remaining>frequency/1000ULL)SDL_Delay((Uint32)((remaining*1000ULL)/frequency-1));
+ }
+}
 static void label(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){text(r,s,x,y,scale,c);}
 static const char* categories[]={"MOTION","LOOKS","SOUND","EVENTS","CONTROL","SENSING","OPERATORS","VARIABLES"};
 static const SDL_Color categoryColors[]={{76,151,255,255},{153,102,255,255},{207,74,217,255},{255,191,38,255},{255,171,25,255},{76,192,219,255},{89,192,89,255},{255,140,26,255}};
@@ -124,8 +165,12 @@ static void drawCatSprite(SDL_Renderer*r,int cx,int cy,int scale){
 }
 static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
  SDL_SetRenderDrawColor(r,65,190,105,255);
- for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++)if(x*x+y*y<=radius*radius){SDL_RenderDrawPoint(r,cx+x,cy+y);}
- rect(r,cx-radius/2,cy-radius/2, radius,5,C(255,255,255));
+ for(int y=-radius;y<=radius;y++){
+  int x=radius;
+  while(x>0&&x*x+y*y>radius*radius)x--;
+  SDL_RenderDrawLine(r,cx-x,cy+y,cx+x,cy+y);
+ }
+ rect(r,cx-radius/2,cy-radius/2,radius,5,C(255,255,255));
 }
 int main(int argc,char**argv){
  (void)argc;(void)argv;logLine("SCRATCH_PS4_V0_1_ENTRY");
@@ -136,13 +181,16 @@ int main(int argc,char**argv){
  if(scePadInit()!=0)logLine("PAD_INIT_FAILED");
  int pad=-1;if(uid>=0)pad=scePadOpen(uid,ORBIS_PAD_PORT_TYPE_STANDARD,0,nullptr);
  if(pad<0)logLine("PAD_OPEN_FAILED");else logLine("PAD_OPEN_OK");
- SDL_Window*win=SDL_CreateWindow("Scratch PS4",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,W,H,SDL_WINDOW_SHOWN);
+ SDL_Window*win=SDL_CreateWindow("Scratch PS4",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,WINDOW_W,WINDOW_H,SDL_WINDOW_SHOWN);
  if(!win){logLine("WINDOW_FAILED");for(;;)SDL_Delay(1000);}
  SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!r)r=SDL_CreateRenderer(win,-1,0);
  if(!r){logLine("RENDERER_FAILED");for(;;)SDL_Delay(1000);}
- SDL_RenderSetLogicalSize(r,1280,720);
+ SDL_RenderSetLogicalSize(r,W,H);
+ SDL_RendererInfo rendererInfo{};bool hasVsync=SDL_GetRendererInfo(r,&rendererInfo)==0&&(rendererInfo.flags&SDL_RENDERER_PRESENTVSYNC);
+ fpsWindowStart=SDL_GetPerformanceCounter();
  int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=true;int browserFocus=0,projectIndex=0;scratchProjectsRefresh();uint32_t prev=0;OrbisPadData pd{};
  while(running){
+  const uint64_t frameStart=SDL_GetPerformanceCounter();
   SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){
    switch(e.key.keysym.sym){
     case SDLK_ESCAPE:running=false;break;
@@ -184,12 +232,13 @@ int main(int argc,char**argv){
    label(r,"SB3 IMPORT",920,375,2,C(110,122,140));label(r,"ARCHIVE SUPPORT IN PROGRESS",920,405,1,C(145,154,168));
    label(r,"LOCAL PROJECT STORAGE",920,500,1,C(110,122,140));label(r,"/DATA/SCRATCH-PS4/PROJECTS",920,526,1,C(110,122,140));
    rect(r,0,690,1280,30,C(36,42,54));label(r,"DPAD SELECT   X OPEN / CREATE   O BACK   OPTIONS EXIT",18,701,1,C(225,231,239));
-   SDL_RenderPresent(r);SDL_Delay(16);continue;
+   drawFps(r,1150,28);
+   SDL_RenderPresent(r);paceFrame(frameStart,hasVsync);continue;
   }
   rect(r,0,0,W,H,C(245,247,250));
   rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
   rect(r,12,10,34,34,C(76,151,255));label(r,"S",22,18,3,C(255,255,255));label(r,"SCRATCH",56,17,3,C(48,54,64));label(r,"PS4 NATIVE EDITOR",190,22,1,C(105,112,124));
-  rect(r,1012,10,112,32,C(238,242,247));label(r,"V0.5",1044,21,2,C(70,80,95));rect(r,1136,10,132,32,zone==4?C(39,115,210):C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
+  rect(r,1012,10,112,32,C(238,242,247));label(r,"V0.8",1044,21,2,C(70,80,95));rect(r,1136,10,132,32,zone==4?C(39,115,210):C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
   // category rail
   rect(r,0,54,132,666,C(38,44,56));
   for(int i=0;i<8;i++)drawCat(r,8,68+i*54,zone==0&&cat==i,i);
@@ -221,7 +270,8 @@ int main(int argc,char**argv){
   if(zone==2){rect(r,386,58,512,26,C(76,151,255),true);}
   if(zone==4){rect(r,1132,6,140,40,C(255,255,255),true);}
   if(zone==3){int fy=sprite==0?406:(sprite==1&&spriteCount>1?482:(spriteCount>1?558:482));rect(r,916,fy,350,76,C(76,151,255),true);}
-  SDL_RenderPresent(r);SDL_Delay(16);
+  drawFps(r,910,20);
+  SDL_RenderPresent(r);paceFrame(frameStart,hasVsync);
  }
  logLine("UI_LOOP_EXITED");if(pad>=0)scePadClose(pad);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();logLine("CLEAN_EXIT");for(;;)SDL_Delay(1000);
 }
