@@ -56,7 +56,7 @@ static void drawFps(SDL_Renderer*r,int x,int y){
  }
  char value[24];snprintf(value,sizeof(value),"FPS %d",displayedFps);
  rect(r,x-8,y-5,82,24,C(34,42,55));
- label(r,value,x,y,1,C(120,235,155));
+ text(r,value,x,y,1,C(120,235,155));
 }
 static void paceFrame(uint64_t frameStart,bool vsync){
  if(vsync)return;
