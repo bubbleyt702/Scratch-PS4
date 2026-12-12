@@ -28,19 +28,18 @@ static const unsigned char* glyph(char ch){
  switch(ch){case '-':return dash;case '.':return dot;case ':':return colon;case '/':return slash;case '+':return plus;default:return blank;}
 }
 static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
- SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
+ SDL_Point points[4096];int count=0;
  for(;*s;s++,x+=6*scale){
   char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);
-  for(int yy=0;yy<7;yy++){
-   int xx=0;
-   while(xx<5){
-    while(xx<5&&!(g[yy]&(1<<(4-xx))))xx++;
-    int start=xx;
-    while(xx<5&&(g[yy]&(1<<(4-xx))))xx++;
-    if(start<xx)SDL_RenderDrawLine(r,x+start*scale,y+yy*scale,x+xx*scale-1,y+yy*scale);
+  for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++){
+   if(g[yy]&(1<<(4-xx))){
+    for(int sy=0;sy<scale;sy++)for(int sx=0;sx<scale;sx++){
+     if(count<(int)(sizeof(points)/sizeof(points[0])))points[count++]={x+xx*scale+sx,y+yy*scale+sy};
+    }
    }
   }
  }
+ if(count){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_RenderDrawPoints(r,points,count);}
 }
 static int displayedFps=0;
 static uint64_t fpsWindowStart=0;
@@ -174,6 +173,7 @@ static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
 }
 int main(int argc,char**argv){
  (void)argc;(void)argv;logLine("SCRATCH_PS4_V0_1_ENTRY");
+ SDL_SetHint(SDL_HINT_RENDER_BATCHING,"1");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");for(;;)SDL_Delay(1000);}
  OrbisUserServiceInitializeParams up{};up.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
  int uid=-1;if(sceUserServiceInitialize(&up)!=0)logLine("USER_SERVICE_INIT_FAILED");
@@ -183,10 +183,13 @@ int main(int argc,char**argv){
  if(pad<0)logLine("PAD_OPEN_FAILED");else logLine("PAD_OPEN_OK");
  SDL_Window*win=SDL_CreateWindow("Scratch PS4",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,WINDOW_W,WINDOW_H,SDL_WINDOW_SHOWN);
  if(!win){logLine("WINDOW_FAILED");for(;;)SDL_Delay(1000);}
- SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!r)r=SDL_CreateRenderer(win,-1,0);
- if(!r){logLine("RENDERER_FAILED");for(;;)SDL_Delay(1000);}
+ SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
+ if(!r){logLine("ACCELERATED_RENDERER_FAILED");logLine(SDL_GetError());r=SDL_CreateRenderer(win,-1,0);if(r)logLine("SOFTWARE_RENDERER_FALLBACK");}
+ if(!r){logLine("RENDERER_FAILED");logLine(SDL_GetError());for(;;)SDL_Delay(1000);}
  SDL_RenderSetLogicalSize(r,W,H);
  SDL_RendererInfo rendererInfo{};bool hasVsync=SDL_GetRendererInfo(r,&rendererInfo)==0&&(rendererInfo.flags&SDL_RENDERER_PRESENTVSYNC);
+ if(SDL_GetRendererInfo(r,&rendererInfo)==0){char info[160];snprintf(info,sizeof(info),"RENDERER: %s FLAGS: %u",rendererInfo.name?rendererInfo.name:"unknown",rendererInfo.flags);logLine(info);}
+ char driverCount[64];snprintf(driverCount,sizeof(driverCount),"RENDER DRIVERS: %d",SDL_GetNumRenderDrivers());logLine(driverCount);
  fpsWindowStart=SDL_GetPerformanceCounter();
  int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=true;int browserFocus=0,projectIndex=0;scratchProjectsRefresh();uint32_t prev=0;OrbisPadData pd{};
  while(running){
@@ -248,7 +251,7 @@ int main(int argc,char**argv){
   label(r,"BLOCK PALETTE",148,410,1,C(130,137,148));label(r,"NATIVE BLOCKS",148,432,1,C(130,137,148));
   // scripts workspace
   rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,34,C(247,248,250));label(r,"CODE",400,66,2,C(65,72,82));label(r,"COSTUMES",478,68,1,C(140,146,156));label(r,"SOUNDS",568,68,1,C(140,146,156));
-  for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)rect(r,x,y,1,1,C(226,230,235));
+  {SDL_Point dots[512];int n=0;for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)if(n<512)dots[n++]={x,y};SDL_SetRenderDrawColor(r,226,230,235,255);SDL_RenderDrawPoints(r,dots,n);}
   if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"CHOOSE A PALETTE BLOCK",448,192,1,C(130,139,151));}
   for(int i=0;i<editorBlockCount&&i<9;i++)drawWorkspaceBlock(r,424,122+i*60,420,editorBlocks[i].title,categoryColors[editorBlocks[i].category],i==selectedEditorBlock&&zone==2);
   label(r,"BLOCKS:",400,678,1,C(115,125,140));char blockCountText[24];snprintf(blockCountText,sizeof(blockCountText),"%d / 64",editorBlockCount);label(r,blockCountText,458,678,1,C(115,125,140));
@@ -256,7 +259,7 @@ int main(int argc,char**argv){
   rect(r,902,54,378,666,C(247,248,250));rect(r,902,54,378,34,C(255,255,255));label(r,"STAGE",920,66,2,C(65,72,82));label(r,"X 480  Y 360",1150,69,1,C(130,137,148));
   rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
   // Native stage backdrop and sprite renderer (no browser or remote assets).
-  for(int yy=105;yy<360;yy+=32)for(int xx=921;xx<1261;xx+=32)rect(r,xx,yy,1,1,C(239,243,248));
+  {SDL_Point dots[128];int n=0;for(int yy=105;yy<360;yy+=32)for(int xx=921;xx<1261;xx+=32)if(n<128)dots[n++]={xx,yy};SDL_SetRenderDrawColor(r,239,243,248,255);SDL_RenderDrawPoints(r,dots,n);}
   if(spriteCount>0)drawCatSprite(r,1088,232,1);
   if(spriteCount>1)drawBallSprite(r,1170,278,17);
   label(r,"SPRITES",920,382,2,C(65,72,82));
