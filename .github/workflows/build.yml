@@ -77,8 +77,8 @@ jobs:
         id: cache-sdl2
         uses: actions/cache@v4
         with:
-          path: SDL-PS4/orbis/libSDL2.a
-          key: scratch-ps4-piglet-sdl-c3b571b78a7d97d70c621d149b464ad80310788a
+          path: SDL-PS4/orbis
+          key: scratch-ps4-piglet-sdl-c3b571b78a7d97d70c621d149b464ad80310788a-v2
       - name: Build SDL-PS4 with Piglet GLES2 renderer
         if: steps.cache-sdl2.outputs.cache-hit != 'true'
         working-directory: SDL-PS4
@@ -91,6 +91,15 @@ jobs:
             test -n "$tool_path"
             ln -sf "$tool_path" "$PS4_TOOLCHAIN_BIN/bin/$tool"
           done
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("CMakeLists.txt")
+          text = source.read_text()
+          needle = "check_c_compiler_flag(-Werror=declaration-after-statement HAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT)"
+          if text.count(needle) != 1:
+              raise SystemExit("Expected one SDL declaration-warning probe")
+          source.write_text(text.replace(needle, "set(HAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT FALSE)"))
+          PY
           mkdir -p orbis
           cmake -S . -B orbis --toolchain cmake/openorbis.cmake -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST=OFF
           cmake --build orbis --target SDL2-static -j "$(nproc)"

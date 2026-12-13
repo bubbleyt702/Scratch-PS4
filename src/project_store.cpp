@@ -122,7 +122,7 @@ bool scratchProjectSaveBlocks(int index,const char* blocksJson) {
     if(!f) return false;
     char input[65536];
     const size_t size=fread(input,1,sizeof(input)-1,f);
-    const bool readOk=!ferror(f) && !feof(f) ? false : true;
+    const bool readOk=!ferror(f);
     fclose(f);
     if(!readOk || size==sizeof(input)-1) return false;
     input[size]=0;

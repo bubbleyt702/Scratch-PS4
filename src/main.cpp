@@ -248,7 +248,8 @@ int main(int argc,char**argv){
    label(r,"MY PROJECTS",54,112,3,C(46,55,70));label(r,"CREATE, OPEN AND CONTINUE OFFLINE",54,145,1,C(119,129,145));
    rect(r,54,190,800,450,C(255,255,255));rect(r,54,190,800,450,C(216,223,233),true);label(r,"PROJECT NAME",82,212,1,C(127,137,153));
    int pc=scratchProjectsCount();if(pc==0){label(r,"NO PROJECTS YET",90,280,2,C(105,116,132));label(r,"CREATE A PROJECT TO GET STARTED",90,315,1,C(145,154,168));}
-   for(int i=0;i<pc&&i<8;i++){int y=246+i*48;const ScratchProject*p=scratchProjectsGet(i);bool sel=(browserFocus==0&&projectIndex==i);rect(r,70,y,768,40,sel?C(224,239,255):C(249,250,252));rect(r,70,y,768,40,sel?C(76,151,255):C(232,236,242),true);rect(r,86,y+8,24,24,C(255,190,55));label(r,"P",94,y+14,1,C(255,255,255));label(r,p?p->name:"",124,y+14,1,C(55,65,80));label(r,"LOCAL",760,y+14,1,C(125,137,153));}
+   int visibleProjectStart=projectIndex>7?projectIndex-7:0;
+   for(int row=0;row<8&&visibleProjectStart+row<pc;row++){int i=visibleProjectStart+row;int y=246+row*48;const ScratchProject*p=scratchProjectsGet(i);bool sel=(browserFocus==0&&projectIndex==i);rect(r,70,y,768,40,sel?C(224,239,255):C(249,250,252));rect(r,70,y,768,40,sel?C(76,151,255):C(232,236,242),true);rect(r,86,y+8,24,24,C(255,190,55));label(r,"P",94,y+14,1,C(255,255,255));label(r,p?p->name:"",124,y+14,1,C(55,65,80));label(r,"LOCAL",760,y+14,1,C(125,137,153));}
    rect(r,890,190,336,450,C(255,255,255));rect(r,890,190,336,450,C(216,223,233),true);label(r,"PROJECT ACTIONS",920,220,2,C(55,65,80));
    rect(r,920,270,276,64,browserFocus==1?C(76,151,255):C(238,243,249));rect(r,920,270,276,64,browserFocus==1?C(76,151,255):C(220,227,237),true);label(r,"+ NEW PROJECT",956,295,2,browserFocus==1?C(255,255,255):C(65,80,100));
    label(r,"SB3 IMPORT",920,375,2,C(110,122,140));label(r,"ARCHIVE SUPPORT IN PROGRESS",920,405,1,C(145,154,168));
