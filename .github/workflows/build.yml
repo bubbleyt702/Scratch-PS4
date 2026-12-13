@@ -85,11 +85,25 @@ jobs:
         run: |
           export OPENORBIS="$OO_PS4_TOOLCHAIN"
           mkdir -p "$RUNNER_TEMP/oo-sdk/bin"
-          for tool in clang clang++ ld.lld llvm-ar llvm-ranlib llvm-strip; do
-            tool_path="$(find "$OO_PS4_TOOLCHAIN" -type f -name "$tool" -print -quit)"
-            test -n "$tool_path"
-            ln -sf "$tool_path" "$RUNNER_TEMP/oo-sdk/bin/$tool"
-          done
+          find_oo_tool() { find "$OO_PS4_TOOLCHAIN" \( -type f -o -type l \) -name "$1" -print -quit; }
+          clangxx="$(find_oo_tool clang++)"
+          clang="$(find_oo_tool clang)"
+          linker="$(find_oo_tool ld.lld)"
+          test -n "$clangxx" && test -n "$linker"
+          if [ -z "$clang" ]; then clang="$clangxx"; fi
+          ar_tool="$(find_oo_tool llvm-ar)"
+          ranlib_tool="$(find_oo_tool llvm-ranlib)"
+          strip_tool="$(find_oo_tool llvm-strip)"
+          if [ -z "$ar_tool" ]; then ar_tool="$(command -v llvm-ar || command -v ar)"; fi
+          if [ -z "$ranlib_tool" ]; then ranlib_tool="$(command -v llvm-ranlib || command -v ranlib)"; fi
+          if [ -z "$strip_tool" ]; then strip_tool="$(command -v llvm-strip || command -v strip)"; fi
+          test -n "$ar_tool" && test -n "$ranlib_tool" && test -n "$strip_tool"
+          ln -sf "$clang" "$RUNNER_TEMP/oo-sdk/bin/clang"
+          ln -sf "$clangxx" "$RUNNER_TEMP/oo-sdk/bin/clang++"
+          ln -sf "$linker" "$RUNNER_TEMP/oo-sdk/bin/ld.lld"
+          ln -sf "$ar_tool" "$RUNNER_TEMP/oo-sdk/bin/llvm-ar"
+          ln -sf "$ranlib_tool" "$RUNNER_TEMP/oo-sdk/bin/llvm-ranlib"
+          ln -sf "$strip_tool" "$RUNNER_TEMP/oo-sdk/bin/llvm-strip"
           export PS4_TOOLCHAIN_BIN="$RUNNER_TEMP/oo-sdk"
           mkdir -p orbis
           cmake -S . -B orbis --toolchain cmake/openorbis.cmake -DCMAKE_BUILD_TYPE=Release -DHAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT=FALSE
