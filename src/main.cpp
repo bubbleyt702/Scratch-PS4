@@ -33,8 +33,10 @@ static void roundRect(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Colo
  }
 }
 static void roundOutline(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
- roundRect(r,x,y,w,h,radius,c);
- roundRect(r,x+1,y+1,w-2,h-2,radius>1?radius-1:1,C(255,255,255));
+ (void)radius;
+ SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
+ SDL_Rect outline{x,y,w,h};
+ SDL_RenderDrawRect(r,&outline);
 }
 static const unsigned char* glyph(char ch){
  static const unsigned char f[36][7]={
