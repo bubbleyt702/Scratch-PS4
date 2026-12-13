@@ -118,9 +118,17 @@ static const char* blocks[8][6]={
  {"SET VARIABLE","CHANGE VARIABLE","SHOW VARIABLE","HIDE VARIABLE","ADD TO LIST","DELETE FROM LIST"}
 };
 static void drawBlock(SDL_Renderer*r,int x,int y,int w,const char*s,SDL_Color c,bool selected){
- rect(r,x,y,w,34,c);rect(r,x,y,w,34,selected?C(255,255,255):C(0,0,0),true);
- rect(r,x+8,y+8,8,5,C(255,255,255));rect(r,x+20,y+8,8,5,C(255,255,255));
- label(r,s,x+12,y+19,1,C(255,255,255));
+ // Scratch-style palette block: solid category colour, top connector and bottom notch.
+ rect(r,x+2,y+3,w,42,C(0,0,0));
+ rect(r,x,y,w,42,c);
+ rect(r,x+18,y-4,34,9,c);
+ rect(r,x+18,y-4,34,9,selected?C(255,255,255):c,true);
+ rect(r,x+18,y+37,34,9,C(250,251,253));
+ rect(r,x+18,y+37,34,9,selected?C(255,255,255):c,true);
+ rect(r,x+8,y+8,7,4,C(255,255,255));
+ rect(r,x+19,y+8,7,4,C(255,255,255));
+ if(selected)rect(r,x-3,y-3,w+6,48,C(255,255,255),true);
+ label(r,s,x+14,y+17,2,C(255,255,255));
 }
 static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
  SDL_Color c=categoryColors[i];rect(r,x,y,116,48,selected?c:C(42,49,63));rect(r,x,y,116,48,selected?C(255,255,255):C(75,84,101),true);
@@ -195,12 +203,16 @@ static bool saveEditorBlocks(int projectIndex){
  return scratchProjectSaveEditorBlocks(projectIndex,editorBlocks,editorBlockCount);
 }
 static void drawWorkspaceBlock(SDL_Renderer*r,int x,int y,int w,const char*title,SDL_Color color,bool selected){
- // Interlocking top and bottom tabs make the stack read as connected Scratch blocks.
- rect(r,x,y,w,48,color);rect(r,x,y,w,48,selected?C(35,45,60):C(0,0,0),true);
- rect(r,x+18,y-5,34,10,color);rect(r,x+18,y-5,34,10,selected?C(35,45,60):C(0,0,0),true);
- rect(r,x+18,y+43,34,10,color);rect(r,x+18,y+43,34,10,selected?C(35,45,60):C(0,0,0),true);
- rect(r,x+18,y+43,34,5,color);
- label(r,title,x+12,y+20,1,C(255,255,255));
+ // Larger Scratch-style puzzle blocks with a clear connector between each stack item.
+ rect(r,x+3,y+3,w,48,C(0,0,0));
+ rect(r,x,y,w,46,color);
+ rect(r,x+20,y-5,38,10,color);
+ rect(r,x+20,y-5,38,10,selected?C(255,255,255):color,true);
+ rect(r,x+20,y+41,38,10,C(255,255,255));
+ rect(r,x+20,y+41,38,10,selected?C(255,255,255):color,true);
+ rect(r,x+20,y+41,38,5,color);
+ if(selected)rect(r,x-3,y-3,w+6,52,C(35,45,60),true);
+ label(r,title,x+16,y+16,2,C(255,255,255));
 }
 
 static double blockNumber(const EditorBlock& b,const char* key,double fallback){
@@ -337,12 +349,12 @@ int main(int argc,char**argv){
   for(int i=0;i<8;i++)drawCat(r,8,68+i*54,zone==0&&cat==i,i);
   // block palette
   rect(r,132,54,250,666,C(250,251,253));rect(r,132,54,250,34,C(255,255,255));label(r,categories[cat],148,66,2,categoryColors[cat]);
-  for(int i=0;i<6;i++)drawBlock(r,146,104+i*48,220,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
-  label(r,"BLOCK PALETTE",148,410,1,C(130,137,148));label(r,"NATIVE BLOCKS",148,432,1,C(130,137,148));
+  for(int i=0;i<6;i++)drawBlock(r,146,108+i*48,220,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
+  label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X ADDS SELECTED BLOCK",148,448,1,C(130,139,151));
   // scripts workspace
   rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,34,C(247,248,250));label(r,"CODE",400,66,2,C(65,72,82));label(r,"COSTUMES",478,68,1,C(140,146,156));label(r,"SOUNDS",568,68,1,C(140,146,156));
   {SDL_Point dots[512];int n=0;for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)if(n<512)dots[n++]={x,y};SDL_SetRenderDrawColor(r,226,230,235,255);SDL_RenderDrawPoints(r,dots,n);}
-  if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"CHOOSE A PALETTE BLOCK",448,192,1,C(130,139,151));}
+  if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A COLOURED BLOCK ON THE LEFT",448,192,1,C(100,112,130));}
   int visibleBlockStart=selectedEditorBlock>8?selectedEditorBlock-8:0;
   for(int row=0;row<9&&visibleBlockStart+row<editorBlockCount;row++){int i=visibleBlockStart+row;drawWorkspaceBlock(r,424,122+row*60,420,editorBlocks[i].title,categoryColors[editorBlocks[i].category],i==selectedEditorBlock&&zone==2);}
   label(r,"BLOCKS:",400,678,1,C(115,125,140));char blockCountText[24];snprintf(blockCountText,sizeof(blockCountText),"%d / 64",editorBlockCount);label(r,blockCountText,458,678,1,C(115,125,140));
