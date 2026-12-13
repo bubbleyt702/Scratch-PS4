@@ -34,13 +34,15 @@ static const unsigned char* glyph(char ch){
  switch(ch){case '-':return dash;case '.':return dot;case ':':return colon;case '/':return slash;case '+':return plus;default:return blank;}
 }
 static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
- static SDL_Point points[4096];int count=0;
- for(;*s;s++,x+=6*scale){
+ // Minimum 2x bitmap text improves couch-distance readability on 1080p TVs.
+ const int glyphScale=scale<2?2:scale;
+ static SDL_Point points[8192];int count=0;
+ for(;*s;s++,x+=6*glyphScale){
   char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);
   for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++){
    if(g[yy]&(1<<(4-xx))){
-    for(int sy=0;sy<scale;sy++)for(int sx=0;sx<scale;sx++){
-     if(count<(int)(sizeof(points)/sizeof(points[0])))points[count++]={x+xx*scale+sx,y+yy*scale+sy};
+    for(int sy=0;sy<glyphScale;sy++)for(int sx=0;sx<glyphScale;sx++){
+     if(count<(int)(sizeof(points)/sizeof(points[0])))points[count++]={x+xx*glyphScale+sx,y+yy*glyphScale+sy};
     }
    }
   }
@@ -270,7 +272,8 @@ static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
 }
 int main(int argc,char**argv){
  (void)argc;(void)argv;char entry[64];snprintf(entry,sizeof(entry),"SCRATCH_PS4_%s_ENTRY",APP_VERSION);logLine(entry);
- SDL_SetHint(SDL_HINT_RENDER_BATCHING,"1");
+ // Do not force batching on the PS4 GLES2 renderer; use immediate, predictable draws.
+ SDL_SetHint(SDL_HINT_RENDER_BATCHING,"0");
  SDL_SetHint(SDL_HINT_RENDER_DRIVER,"opengles2");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");logLine(SDL_GetError());return 1;}
  int uid=-1;if(sceUserServiceGetInitialUser(&uid)!=0||uid<0){uid=-1;logLine("INITIAL_USER_UNAVAILABLE");}else{logLine("SDL_USER_SERVICE_READY");}
@@ -289,6 +292,9 @@ int main(int argc,char**argv){
  if(!accelerated){logLine("GPU_RENDERER_REQUIRED_SOFTWARE_RENDERER_REJECTED");SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 1;}
  if(!hasVsync)logLine("VSYNC_UNAVAILABLE_USING_60HZ_FRAME_PACER");
  if(SDL_RenderSetLogicalSize(r,W,H)!=0){logLine("LOGICAL_SIZE_FAILED");logLine(SDL_GetError());}
+ int outputW=0,outputH=0,logicalW=0,logicalH=0;SDL_Rect viewport{};
+ SDL_GetRendererOutputSize(r,&outputW,&outputH);SDL_RenderGetLogicalSize(r,&logicalW,&logicalH);SDL_RenderGetViewport(r,&viewport);
+ char displayInfo[192];snprintf(displayInfo,sizeof(displayInfo),"DISPLAY OUTPUT=%dx%d LOGICAL=%dx%d VIEWPORT=%d,%d,%d,%d",outputW,outputH,logicalW,logicalH,viewport.x,viewport.y,viewport.w,viewport.h);logLine(displayInfo);
  char driverCount[64];snprintf(driverCount,sizeof(driverCount),"RENDER DRIVERS: %d",SDL_GetNumRenderDrivers());logLine(driverCount);
  fpsWindowStart=SDL_GetPerformanceCounter();
  int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=false;int browserFocus=0,projectIndex=-1;scratchProjectsRefresh();if(scratchProjectsCount()==0){if(scratchProjectCreate())logLine("STARTUP_PROJECT_CREATED");else logLine("STARTUP_PROJECT_CREATE_FAILED");scratchProjectsRefresh();}if(scratchProjectsCount()>0){projectIndex=0;loadEditorBlocks(projectIndex);logLine("STARTUP_EDITOR_READY");}else{logLine("STARTUP_EDITOR_READY_WITHOUT_PROJECT");}uint32_t prev=0;OrbisPadData pd{};
@@ -325,6 +331,7 @@ int main(int argc,char**argv){
   }
   if(scriptRunning&&SDL_GetTicks()>=nextScriptStep)executeNextBlock();
   if(browser){
+   if(SDL_SetRenderDrawColor(r,242,245,250,255)!=0||SDL_RenderClear(r)!=0){logLine("BROWSER_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
    rect(r,0,0,1280,720,C(242,245,250));rect(r,0,0,1280,72,C(255,255,255));rect(r,0,70,1280,2,C(218,224,233));
    rect(r,30,18,38,38,C(76,151,255));label(r,"S",42,27,3,C(255,255,255));label(r,"SCRATCH",82,25,3,C(45,53,66));label(r,"PROJECTS",240,31,1,C(112,122,138));
    label(r,"MY PROJECTS",54,112,3,C(46,55,70));label(r,"CREATE, OPEN AND CONTINUE OFFLINE",54,145,1,C(119,129,145));
@@ -340,6 +347,7 @@ int main(int argc,char**argv){
    drawFps(r,1150,28);
    SDL_RenderPresent(r);paceFrame(frameStart,hasVsync);continue;
   }
+  if(SDL_SetRenderDrawColor(r,245,247,250,255)!=0||SDL_RenderClear(r)!=0){logLine("EDITOR_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
   rect(r,0,0,W,H,C(245,247,250));
   rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
   rect(r,12,10,34,34,C(76,151,255));label(r,"S",22,18,3,C(255,255,255));label(r,"SCRATCH",56,17,3,C(48,54,64));label(r,"PS4 NATIVE EDITOR",190,22,1,C(105,112,124));
