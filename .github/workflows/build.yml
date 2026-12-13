@@ -28,7 +28,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y make curl libicu-dev clang lld python3 librsvg2-bin imagemagick
+          sudo apt-get install -y make curl cmake libicu-dev clang lld llvm python3 librsvg2-bin imagemagick
       - name: Install libssl1.1 for PkgTool.Core
         run: |
           url="https://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb"
@@ -84,33 +84,27 @@ jobs:
         working-directory: SDL-PS4
         run: |
           export OPENORBIS="$OO_PS4_TOOLCHAIN"
-          mkdir -p "$RUNNER_TEMP/oo-sdk/bin"
-          find_oo_tool() { find "$OO_PS4_TOOLCHAIN" \( -type f -o -type l \) -name "$1" -print -quit; }
-          clangxx="$(find_oo_tool clang++)"
-          clang="$(find_oo_tool clang)"
-          linker="$(find_oo_tool ld.lld)"
-          test -n "$clangxx" && test -n "$linker"
-          if [ -z "$clang" ]; then clang="$clangxx"; fi
-          ar_tool="$(find_oo_tool llvm-ar)"
-          ranlib_tool="$(find_oo_tool llvm-ranlib)"
-          strip_tool="$(find_oo_tool llvm-strip)"
-          if [ -z "$ar_tool" ]; then ar_tool="$(command -v llvm-ar || command -v ar)"; fi
-          if [ -z "$ranlib_tool" ]; then ranlib_tool="$(command -v llvm-ranlib || command -v ranlib)"; fi
-          if [ -z "$strip_tool" ]; then strip_tool="$(command -v llvm-strip || command -v strip)"; fi
-          test -n "$ar_tool" && test -n "$ranlib_tool" && test -n "$strip_tool"
-          ln -sf "$clang" "$RUNNER_TEMP/oo-sdk/bin/clang"
-          ln -sf "$clangxx" "$RUNNER_TEMP/oo-sdk/bin/clang++"
-          ln -sf "$linker" "$RUNNER_TEMP/oo-sdk/bin/ld.lld"
-          ln -sf "$ar_tool" "$RUNNER_TEMP/oo-sdk/bin/llvm-ar"
-          ln -sf "$ranlib_tool" "$RUNNER_TEMP/oo-sdk/bin/llvm-ranlib"
-          ln -sf "$strip_tool" "$RUNNER_TEMP/oo-sdk/bin/llvm-strip"
           export PS4_TOOLCHAIN_BIN="$RUNNER_TEMP/oo-sdk"
+          mkdir -p "$PS4_TOOLCHAIN_BIN/bin"
+          for tool in clang clang++ ld.lld llvm-ar llvm-ranlib llvm-strip; do
+            tool_path="$(command -v "$tool")"
+            test -n "$tool_path"
+            ln -sf "$tool_path" "$PS4_TOOLCHAIN_BIN/bin/$tool"
+          done
           mkdir -p orbis
-          cmake -S . -B orbis --toolchain cmake/openorbis.cmake -DCMAKE_BUILD_TYPE=Release -DHAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT=FALSE
-          cmake --build orbis -j "$(nproc)"
+          cmake -S . -B orbis --toolchain cmake/openorbis.cmake -DCMAKE_BUILD_TYPE=Release -DSDL_STATIC=ON -DSDL_SHARED=OFF -DSDL_TEST=OFF
+          cmake --build orbis --target SDL2-static -j "$(nproc)"
           test -s orbis/libSDL2.a
-      - name: Install GPU SDL2 library into OpenOrbis
-        run: cp SDL-PS4/orbis/libSDL2.a "$OO_PS4_TOOLCHAIN/lib/libSDL2.a"
+          test -s orbis/include/SDL_config.h
+      - name: Install GPU SDL2 library and headers into OpenOrbis
+        run: |
+          cp SDL-PS4/orbis/libSDL2.a "$OO_PS4_TOOLCHAIN/lib/libSDL2.a"
+          mkdir -p "$OO_PS4_TOOLCHAIN/include/SDL2"
+          cp SDL-PS4/include/*.h "$OO_PS4_TOOLCHAIN/include/SDL2/"
+          cp SDL-PS4/orbis/include/SDL_config.h "$OO_PS4_TOOLCHAIN/include/SDL2/SDL_config.h"
+          if [ -f SDL-PS4/orbis/include/SDL_revision.h ]; then cp SDL-PS4/orbis/include/SDL_revision.h "$OO_PS4_TOOLCHAIN/include/SDL2/"; fi
+          test -s "$OO_PS4_TOOLCHAIN/include/SDL2/SDL.h"
+          test -s "$OO_PS4_TOOLCHAIN/include/SDL2/SDL_config.h"
       - name: Prepare package assets
         run: |
           mkdir -p sce_sys/about sce_module
@@ -128,9 +122,7 @@ jobs:
           cp "$fios" sce_module/libSceFios2.prx
       - name: Build PKG
         run: |
-          clangxx="$(find "$OO_PS4_TOOLCHAIN" -type f -name clang++ -print -quit)"
-          lld="$(find "$OO_PS4_TOOLCHAIN" -type f -name ld.lld -print -quit)"
-          make CXX="${clangxx:-clang++}" LD="${lld:-ld.lld}" VERSION="${{ steps.version.outputs.sfo_version }}" APP_VERSION="${{ steps.version.outputs.version }}"
+          make CXX="$(command -v clang++)" LD="$(command -v ld.lld)" VERSION="${{ steps.version.outputs.sfo_version }}" APP_VERSION="${{ steps.version.outputs.version }}"
           pkg="$(find . -maxdepth 1 -type f -name '*.pkg' -print -quit)"
           test -n "$pkg"
           mv "$pkg" "Scratch-PS4-${{ steps.version.outputs.version }}.pkg"

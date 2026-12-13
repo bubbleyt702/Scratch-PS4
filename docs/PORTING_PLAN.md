@@ -61,7 +61,7 @@ Implemented in source:
 - Undo with L1 and redo with R1.
 - Save the current block graph into the selected project's `project.json` using Scratch-shaped block records.
 
-Not implemented yet: reloading saved blocks into the editor, full Scratch input/field/shadow semantics, connection validation, freeform pointer dragging, workspace pan/zoom, or script execution. This is a first editable graph foundation, not a complete Scratch block editor.
+Implemented after the initial milestone: saved editor block state is restored when a project is reopened, and the project JSON block object is replaced safely on repeated saves. The workspace scrolls its visible block window to keep the selected block on-screen. Still not implemented: full Scratch input/field/shadow semantics, connection validation, freeform pointer dragging, workspace pan/zoom, or script execution. This remains a first editable graph foundation, not a complete Scratch block editor.
 
 ## v0.6 — runtime integration
 

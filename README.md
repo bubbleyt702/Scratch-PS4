@@ -4,11 +4,11 @@ A native C++ Scratch-style editor for jailbroken PlayStation 4. The application 
 
 ## Current milestone: v1.0 GPU-rendering foundation
 
-The editor now builds against the Piglet-backed SDL-PS4 fork. SDL renderer calls are routed through its OpenGL ES 2.0 backend instead of the older software/framebuffer SDL port. The application requests an accelerated renderer with vertical sync, rejects software-renderer fallback, logs renderer capabilities to `/data/Scratch-PS4.log`, and uses a tighter 60 Hz frame pacer only if vsync is unavailable.
+The editor is configured to build against the Piglet-backed SDL-PS4 fork. The workflow now uses the host LLVM tools to cross-compile that fork (the OpenOrbis SDK archive supplies the PS4 headers, libraries and linker script, not the clang executables). SDL is configured for its PS4 GLES2 renderer. The app requests accelerated rendering with vertical sync, rejects software-renderer fallback and logs renderer capabilities to `/data/Scratch-PS4.log`.
 
-The v0.1–v0.5 editor foundation includes the native project browser, stage/sprite preview, category palette, controller-driven block placement, linear block links, block selection, duplicate/delete, undo/redo and project JSON save. Saved blocks are not yet reloaded into the editor, scripts do not execute, and SB3 import/export remains unfinished.
+The v0.1–v0.5 editor foundation includes the native project browser, stage/sprite preview, category palette, controller-driven block placement, linear block links, block selection, duplicate/delete, undo/redo and project JSON save. Saved editor blocks are restored from a versioned local sidecar file when reopening a project, and the Scratch-shaped `project.json` block map can be updated repeatedly. Scripts do not execute, and SB3 import/export remains unfinished.
 
-**Performance status:** v1.0 is a GPU-rendering and frame-pacing change, not a verified 60 FPS claim. GitHub Actions can validate compilation and packaging; sustained 60 FPS must be confirmed on a real PS4.
+**Performance status:** GPU rendering is the intended path, not a verified 60 FPS claim. Sustained performance must be measured on a real PS4. GitHub Actions can validate compilation and packaging; sustained 60 FPS must be confirmed on a real PS4.
 
 ## Native-only requirement
 
