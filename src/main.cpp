@@ -17,6 +17,25 @@ static const int WINDOW_W=1920, WINDOW_H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
 static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
 static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_Rect q{x,y,w,h};if(outline)SDL_RenderDrawRect(r,&q);else SDL_RenderFillRect(r,&q);}
+static void roundRect(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
+ if(w<=0||h<=0)return;
+ if(radius<1){rect(r,x,y,w,h,c);return;}
+ if(radius>w/2)radius=w/2;if(radius>h/2)radius=h/2;
+ SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);
+ for(int yy=0;yy<h;yy++){
+  int inset=0;
+  if(yy<radius||yy>=h-radius){
+   int dy=yy<radius?radius-yy-1:yy-(h-radius);
+   int rr=radius*radius-dy*dy;
+   while(inset<radius&&inset*inset+dy*dy<radius*radius)inset++;
+  }
+  SDL_RenderDrawLine(r,x+inset,y+yy,x+w-inset-1,y+yy);
+ }
+}
+static void roundOutline(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
+ roundRect(r,x,y,w,h,radius,c);
+ roundRect(r,x+1,y+1,w-2,h-2,radius>1?radius-1:1,C(255,255,255));
+}
 static const unsigned char* glyph(char ch){
  static const unsigned char f[36][7]={
  {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},
@@ -154,21 +173,23 @@ static const char* blocks[8][6]={
  {"SET VARIABLE","CHANGE VARIABLE","SHOW VARIABLE","HIDE VARIABLE","ADD TO LIST","DELETE FROM LIST"}
 };
 static void drawBlock(SDL_Renderer*r,int x,int y,int w,const char*s,SDL_Color c,bool selected){
- // Scratch-style palette block: solid category colour, top connector and bottom notch.
- rect(r,x+2,y+3,w,42,C(0,0,0));
- rect(r,x,y,w,42,c);
- rect(r,x+18,y-4,34,9,c);
- rect(r,x+18,y-4,34,9,selected?C(255,255,255):c,true);
- rect(r,x+18,y+37,34,9,C(250,251,253));
- rect(r,x+18,y+37,34,9,selected?C(255,255,255):c,true);
- rect(r,x+8,y+8,7,4,C(255,255,255));
- rect(r,x+19,y+8,7,4,C(255,255,255));
- if(selected)rect(r,x-3,y-3,w+6,48,C(255,255,255),true);
+ // Scratch-style puzzle block with a softer silhouette and restrained depth.
+ roundRect(r,x+2,y+3,w,42,7,C(205,211,221));
+ roundRect(r,x,y,w,42,7,c);
+ roundRect(r,x+18,y-4,34,9,4,c);
+ roundRect(r,x+18,y+37,34,9,4,c);
+ rect(r,x+18,y+37,34,5,C(250,251,253));
+ rect(r,x+18,y+37,34,3,c);
+ if(selected)roundOutline(r,x-3,y-3,w+6,48,9,C(255,255,255));
  label(r,s,x+14,y+17,2,C(255,255,255));
 }
 static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
- SDL_Color c=categoryColors[i];rect(r,x,y,116,48,selected?c:C(42,49,63));rect(r,x,y,116,48,selected?C(255,255,255):C(75,84,101),true);
- rect(r,x+8,y+10,8,28,c);label(r,categories[i],x+22,y+19,1,C(255,255,255));
+ SDL_Color c=categoryColors[i];
+ roundRect(r,x,y,116,46,7,selected?C(232,242,255):C(255,255,255));
+ roundRect(r,x+9,y+9,28,28,14,c);
+ // Compact category marker; text remains the familiar Scratch category name.
+ label(r,categories[i],x+44,y+19,1,selected?C(48,105,190):C(65,73,86));
+ if(selected)roundRect(r,x,y,4,46,2,c);
 }
 
 using EditorBlock = ScratchEditorBlock;
@@ -239,16 +260,15 @@ static bool saveEditorBlocks(int projectIndex){
  return scratchProjectSaveEditorBlocks(projectIndex,editorBlocks,editorBlockCount);
 }
 static void drawWorkspaceBlock(SDL_Renderer*r,int x,int y,int w,const char*title,SDL_Color color,bool selected){
- // Larger Scratch-style puzzle blocks with a clear connector between each stack item.
- rect(r,x+3,y+3,w,48,C(0,0,0));
- rect(r,x,y,w,46,color);
- rect(r,x+20,y-5,38,10,color);
- rect(r,x+20,y-5,38,10,selected?C(255,255,255):color,true);
- rect(r,x+20,y+41,38,10,C(255,255,255));
- rect(r,x+20,y+41,38,10,selected?C(255,255,255):color,true);
- rect(r,x+20,y+41,38,5,color);
- if(selected)rect(r,x-3,y-3,w+6,52,C(35,45,60),true);
- label(r,title,x+16,y+16,2,C(255,255,255));
+ // Scratch script blocks use the same rounded visual language as the palette.
+ roundRect(r,x+3,y+3,w,46,7,C(205,211,221));
+ roundRect(r,x,y,w,44,7,color);
+ roundRect(r,x+20,y-5,38,10,5,color);
+ roundRect(r,x+20,y+39,38,10,5,color);
+ rect(r,x+20,y+39,38,5,C(255,255,255));
+ rect(r,x+20,y+39,38,3,color);
+ if(selected)roundOutline(r,x-3,y-3,w+6,50,9,C(76,151,255));
+ label(r,title,x+16,y+15,2,C(255,255,255));
 }
 
 static double blockNumber(const EditorBlock& b,const char* key,double fallback){
@@ -383,18 +403,19 @@ int main(int argc,char**argv){
   }
   if(SDL_SetRenderDrawColor(r,245,247,250,255)!=0||SDL_RenderClear(r)!=0){logLine("EDITOR_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
   rect(r,0,0,W,H,C(245,247,250));
-  rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
-  rect(r,12,10,34,34,C(76,151,255));label(r,"S",22,18,3,C(255,255,255));label(r,"SCRATCH",56,17,3,C(48,54,64));label(r,"PS4 NATIVE EDITOR",190,22,1,C(105,112,124));
+  rect(r,0,0,W,54,C(76,151,255));rect(r,0,52,W,2,C(61,135,230));
+  roundRect(r,12,10,34,34,6,C(255,255,255));label(r,"S",22,18,3,C(76,151,255));label(r,"SCRATCH",56,17,3,C(255,255,255));label(r,"PS4 NATIVE EDITOR",190,22,1,C(232,242,255));
   rect(r,1012,10,112,32,C(238,242,247));label(r,APP_VERSION,1044,21,2,C(70,80,95));rect(r,1136,10,132,32,zone==4?C(39,115,210):C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
-  // category rail
-  rect(r,0,54,132,666,C(38,44,56));
-  for(int i=0;i<8;i++)drawCat(r,8,68+i*54,zone==0&&cat==i,i);
-  // block palette
+  // Scratch-inspired category column: light surface, colour-coded markers and a clear active state.
+  rect(r,0,54,132,666,C(255,255,255));
+  rect(r,130,54,2,666,C(232,236,242));
+  for(int i=0;i<8;i++)drawCat(r,7,64+i*54,zone==0&&cat==i,i);
+  // Block palette: clean white panel with a subtle divider.
   rect(r,132,54,250,666,C(250,251,253));rect(r,132,54,250,34,C(255,255,255));label(r,categories[cat],148,66,2,categoryColors[cat]);
   for(int i=0;i<6;i++)drawBlock(r,146,108+i*48,220,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
   label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X ADDS SELECTED BLOCK",148,448,1,C(130,139,151));
   // scripts workspace
-  rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,34,C(247,248,250));label(r,"CODE",400,66,2,C(65,72,82));label(r,"COSTUMES",478,68,1,C(140,146,156));label(r,"SOUNDS",568,68,1,C(140,146,156));
+  rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,38,C(255,255,255));rect(r,382,91,520,1,C(229,233,240));roundRect(r,394,59,78,29,6,C(232,242,255));label(r,"CODE",410,68,2,C(76,151,255));label(r,"COSTUMES",488,69,1,C(105,115,130));label(r,"SOUNDS",580,69,1,C(105,115,130));
   {SDL_Point dots[512];int n=0;for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)if(n<512)dots[n++]={x,y};SDL_SetRenderDrawColor(r,226,230,235,255);SDL_RenderDrawPoints(r,dots,n);}
   if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A COLOURED BLOCK ON THE LEFT",448,192,1,C(100,112,130));}
   int visibleBlockStart=selectedEditorBlock>8?selectedEditorBlock-8:0;
@@ -408,8 +429,8 @@ int main(int argc,char**argv){
   if(spriteCount>0&&spriteVisible)drawCatSprite(r,1088+(int)(stageSpriteX*0.70),232-(int)(stageSpriteY*0.70),spriteSize>=150?2:1);
   if(spriteCount>1)drawBallSprite(r,1170,278,17);
   if(speechText[0]){rect(r,1000,132,176,32,C(255,255,255));rect(r,1000,132,176,32,C(70,80,95),true);label(r,speechText,1008,144,1,C(45,53,65));}
-  rect(r,920,324,92,28,scriptRunning?C(70,170,100):C(50,190,100));label(r,"GREEN FLAG",925,334,1,C(255,255,255));
-  rect(r,1018,324,72,28,C(210,75,75));label(r,"STOP",1034,334,1,C(255,255,255));
+  roundRect(r,920,324,92,28,14,scriptRunning?C(55,165,85):C(75,190,105));label(r,"GREEN FLAG",928,334,1,C(255,255,255));
+  roundRect(r,1018,324,72,28,14,C(225,80,80));label(r,"STOP",1034,334,1,C(255,255,255));
   if(scriptRunning)label(r,"RUNNING",1102,334,1,C(40,140,75));
   label(r,"SPRITES",920,382,2,C(65,72,82));
   rect(r,920,410,342,70,C(255,255,255));rect(r,920,410,342,70,zone==3&&sprite==0?C(76,151,255):C(220,225,232),true);rect(r,936,419,48,48,C(255,211,122));label(r,"CAT",1002,427,2,C(65,72,82));label(r,"X 0  Y 0  SIZE 100",1002,450,1,C(130,137,148));
