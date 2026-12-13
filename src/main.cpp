@@ -291,7 +291,7 @@ int main(int argc,char**argv){
  if(SDL_RenderSetLogicalSize(r,W,H)!=0){logLine("LOGICAL_SIZE_FAILED");logLine(SDL_GetError());}
  char driverCount[64];snprintf(driverCount,sizeof(driverCount),"RENDER DRIVERS: %d",SDL_GetNumRenderDrivers());logLine(driverCount);
  fpsWindowStart=SDL_GetPerformanceCounter();
- int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=true;int browserFocus=0,projectIndex=0;scratchProjectsRefresh();uint32_t prev=0;OrbisPadData pd{};
+ int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=false;int browserFocus=0,projectIndex=-1;scratchProjectsRefresh();if(scratchProjectsCount()==0){if(scratchProjectCreate())logLine("STARTUP_PROJECT_CREATED");else logLine("STARTUP_PROJECT_CREATE_FAILED");scratchProjectsRefresh();}if(scratchProjectsCount()>0){projectIndex=0;loadEditorBlocks(projectIndex);logLine("STARTUP_EDITOR_READY");}else{logLine("STARTUP_EDITOR_READY_WITHOUT_PROJECT");}uint32_t prev=0;OrbisPadData pd{};
  while(running){
   const uint64_t frameStart=SDL_GetPerformanceCounter();
   SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){
