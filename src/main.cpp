@@ -226,10 +226,12 @@ static void executeNextBlock(){
  else if(strcmp(op,"looks_say")==0||strcmp(op,"looks_think")==0){
   const char* p=strstr(b.inputs,"MESSAGE");if(p&&(p=strchr(p,':'))){p=strchr(p,'"');if(p){p++;const char* e=strchr(p,'"');size_t n=e?(size_t)(e-p):0;if(n>=sizeof(speechText))n=sizeof(speechText)-1;memcpy(speechText,p,n);speechText[n]=0;}}
  }else if(strcmp(op,"looks_show")==0)spriteVisible=true;
+ else if(strcmp(op,"looks_hide")==0)spriteVisible=false;
  else if(strcmp(op,"looks_changesizeby")==0){spriteSize+=(int)blockNumber(b,"CHANGE",10);if(spriteSize<10)spriteSize=10;if(spriteSize>200)spriteSize=200;}
  else if(strcmp(op,"control_wait")==0){uint32_t delay=(uint32_t)(blockNumber(b,"DURATION",1)*1000.0);if(delay>10000)delay=10000;nextScriptStep=SDL_GetTicks()+delay;return;}
  else if(strcmp(op,"control_stop")==0){stopScript();return;}
  if(scriptCursor>=editorBlockCount)stopScript();
+ else nextScriptStep=SDL_GetTicks()+120;
 }
 static void drawCatSprite(SDL_Renderer*r,int cx,int cy,int scale){
  SDL_Color fur=C(245,153,48);
@@ -349,7 +351,7 @@ int main(int argc,char**argv){
   rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
   // Native stage backdrop and sprite renderer (no browser or remote assets).
   {SDL_Point dots[128];int n=0;for(int yy=105;yy<360;yy+=32)for(int xx=921;xx<1261;xx+=32)if(n<128)dots[n++]={xx,yy};SDL_SetRenderDrawColor(r,239,243,248,255);SDL_RenderDrawPoints(r,dots,n);}
-  if(spriteCount>0&&spriteVisible)drawCatSprite(r,1088+stageSpriteX*0.70,232-stageSpriteY*0.70,1);
+  if(spriteCount>0&&spriteVisible)drawCatSprite(r,1088+(int)(stageSpriteX*0.70),232-(int)(stageSpriteY*0.70),spriteSize>=150?2:1);
   if(spriteCount>1)drawBallSprite(r,1170,278,17);
   if(speechText[0]){rect(r,1000,132,176,32,C(255,255,255));rect(r,1000,132,176,32,C(70,80,95),true);label(r,speechText,1008,144,1,C(45,53,65));}
   rect(r,920,324,92,28,scriptRunning?C(70,170,100):C(50,190,100));label(r,"GREEN FLAG",925,334,1,C(255,255,255));
