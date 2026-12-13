@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <sys/resource.h>
 #include "project_store.h"
 
 #ifndef APP_VERSION
@@ -32,7 +33,7 @@ static const unsigned char* glyph(char ch){
  switch(ch){case '-':return dash;case '.':return dot;case ':':return colon;case '/':return slash;case '+':return plus;default:return blank;}
 }
 static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
- SDL_Point points[4096];int count=0;
+ static SDL_Point points[4096];int count=0;
  for(;*s;s++,x+=6*scale){
   char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);
   for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++){
@@ -48,14 +49,49 @@ static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
 static int displayedFps=0;
 static uint64_t fpsWindowStart=0;
 static unsigned int fpsFrameCount=0;
+static uint64_t lastFrameCounter=0;
+static double frameMsTotal=0.0,frameMsMax=0.0;
+static struct rusage lastProcessUsage{};
+static bool haveProcessUsage=false;
+static double usageCpuMs(const struct rusage& usage){
+ return ((double)usage.ru_utime.tv_sec*1000.0+(double)usage.ru_utime.tv_usec/1000.0)+
+        ((double)usage.ru_stime.tv_sec*1000.0+(double)usage.ru_stime.tv_usec/1000.0);
+}
 static void drawFps(SDL_Renderer*r,int x,int y){
- uint64_t now=SDL_GetPerformanceCounter();
+ const uint64_t now=SDL_GetPerformanceCounter();
+ const uint64_t frequency=SDL_GetPerformanceFrequency();
  if(!fpsWindowStart)fpsWindowStart=now;
+ if(lastFrameCounter&&frequency){
+  const double frameMs=(double)(now-lastFrameCounter)*1000.0/(double)frequency;
+  frameMsTotal+=frameMs;
+  if(frameMs>frameMsMax)frameMsMax=frameMs;
+ }
+ lastFrameCounter=now;
  fpsFrameCount++;
- uint64_t elapsed=now-fpsWindowStart,frequency=SDL_GetPerformanceFrequency();
- if(elapsed>=frequency){
+ const uint64_t elapsed=now-fpsWindowStart;
+ if(elapsed>=frequency&&frequency){
   displayedFps=(int)((uint64_t)fpsFrameCount*frequency/elapsed);
-  fpsFrameCount=0;fpsWindowStart=now;
+  const double avgFrameMs=fpsFrameCount>1?frameMsTotal/(double)(fpsFrameCount-1):0.0;
+  struct rusage currentUsage{};
+  double cpuPercent=-1.0;
+  long peakRssKb=-1;
+  if(getrusage(RUSAGE_SELF,&currentUsage)==0){
+   peakRssKb=(long)currentUsage.ru_maxrss;
+   if(haveProcessUsage){
+    const double wallMs=(double)elapsed*1000.0/(double)frequency;
+    const double cpuMs=usageCpuMs(currentUsage)-usageCpuMs(lastProcessUsage);
+    if(wallMs>0.0)cpuPercent=(cpuMs/wallMs)*100.0;
+   }
+   lastProcessUsage=currentUsage;
+   haveProcessUsage=true;
+  }
+  char metrics[192];
+  if(cpuPercent>=0.0)
+   snprintf(metrics,sizeof(metrics),"PERF FPS=%d FRAME_AVG_MS=%.2f FRAME_MAX_MS=%.2f CPU_PCT=%.1f RSS_PEAK_KB=%ld",displayedFps,avgFrameMs,frameMsMax,cpuPercent,peakRssKb);
+  else
+   snprintf(metrics,sizeof(metrics),"PERF FPS=%d FRAME_AVG_MS=%.2f FRAME_MAX_MS=%.2f CPU_PCT=NA RSS_PEAK_KB=%ld",displayedFps,avgFrameMs,frameMsMax,peakRssKb);
+  logLine(metrics);
+  fpsFrameCount=0;fpsWindowStart=now;frameMsTotal=0.0;frameMsMax=0.0;
  }
  char value[24];snprintf(value,sizeof(value),"FPS %d",displayedFps);
  rect(r,x-8,y-5,82,24,C(34,42,55));
@@ -65,13 +101,7 @@ static void paceFrame(uint64_t frameStart,bool vsync){
  if(vsync)return;
  const uint64_t frequency=SDL_GetPerformanceFrequency();
  const uint64_t target=(frequency+30ULL)/60ULL;
- for(;;){
-  const uint64_t elapsed=SDL_GetPerformanceCounter()-frameStart;
-  if(elapsed>=target)break;
-  const uint64_t remaining=target-elapsed;
-  if(remaining>frequency/500ULL)SDL_Delay(1);
-  else if(remaining>frequency/2000ULL)SDL_Delay(0);
- }
+ while(SDL_GetPerformanceCounter()-frameStart<target)SDL_Delay(1);
 }
 static void label(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){text(r,s,x,y,scale,c);}
 static const char* categories[]={"MOTION","LOOKS","SOUND","EVENTS","CONTROL","SENSING","OPERATORS","VARIABLES"};
