@@ -18,14 +18,13 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: Cache OpenOrbis toolchain and SDL2 archives
+      - name: Cache OpenOrbis toolchain
         uses: actions/cache@v4
         with:
           path: |
             ~/oo
             oo.tar.gz
-            SDL2.tar.gz
-          key: scratch-ps4-oo054-sdl10-v1
+          key: scratch-ps4-oo054-v1
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -68,10 +67,30 @@ jobs:
           root="$(dirname "$(find "$HOME/oo" -name link.x -print -quit)")"
           test -n "$root"
           echo "OO_PS4_TOOLCHAIN=$root" >> "$GITHUB_ENV"
-      - name: Install SDL2 PS4 port
+      - name: Checkout Piglet-backed SDL-PS4
+        uses: actions/checkout@v4
+        with:
+          repository: bucanero/SDL-PS4
+          ref: c3b571b78a7d97d70c621d149b464ad80310788a
+          path: SDL-PS4
+      - name: Cache Piglet GLES2 SDL2 library
+        id: cache-sdl2
+        uses: actions/cache@v4
+        with:
+          path: SDL-PS4/orbis/libSDL2.a
+          key: scratch-ps4-piglet-sdl-c3b571b78a7d97d70c621d149b464ad80310788a
+      - name: Build SDL-PS4 with Piglet GLES2 renderer
+        if: steps.cache-sdl2.outputs.cache-hit != "true"
+        working-directory: SDL-PS4
         run: |
-          if [ ! -s SDL2.tar.gz ]; then curl -fsSL https://github.com/OpenOrbis/SDL-PS4/releases/download/v1.0/SDL2.tar.gz -o SDL2.tar.gz; fi
-          tar -xzf SDL2.tar.gz -C "$OO_PS4_TOOLCHAIN"
+          export OPENORBIS="$OO_PS4_TOOLCHAIN"
+          export PS4_TOOLCHAIN_BIN="$OO_PS4_TOOLCHAIN"
+          mkdir -p orbis
+          cmake -S . -B orbis --toolchain cmake/openorbis.cmake -DCMAKE_BUILD_TYPE=Release -DHAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT=FALSE
+          cmake --build orbis -j "$(nproc)"
+          test -s orbis/libSDL2.a
+      - name: Install GPU SDL2 library into OpenOrbis
+        run: cp SDL-PS4/orbis/libSDL2.a "$OO_PS4_TOOLCHAIN/lib/libSDL2.a"
       - name: Prepare package assets
         run: |
           mkdir -p sce_sys/about sce_module
@@ -91,7 +110,7 @@ jobs:
         run: |
           clangxx="$(find "$OO_PS4_TOOLCHAIN" -type f -name clang++ -print -quit)"
           lld="$(find "$OO_PS4_TOOLCHAIN" -type f -name ld.lld -print -quit)"
-          make CXX="${clangxx:-clang++}" LD="${lld:-ld.lld}" VERSION="${{ steps.version.outputs.sfo_version }}"
+          make CXX="${clangxx:-clang++}" LD="${lld:-ld.lld}" VERSION="${{ steps.version.outputs.sfo_version }}" APP_VERSION="${{ steps.version.outputs.version }}"
           pkg="$(find . -maxdepth 1 -type f -name '*.pkg' -print -quit)"
           test -n "$pkg"
           mv "$pkg" "Scratch-PS4-${{ steps.version.outputs.version }}.pkg"
@@ -124,7 +143,7 @@ jobs:
             const fileName = `Scratch-PS4-${version}.pkg`;
             const rel = await github.rest.repos.createRelease({
               owner, repo, tag_name: version, name: `Scratch PS4 ${version}`,
-              body: `Scratch PS4 ${version}\n\nNative C++/SDL2 editor shell. No browser engine.\nBuilt with OpenOrbis and the PS4 SDL2 port.`,
+              body: `Scratch PS4 ${version}\n\nNative C++/SDL2 editor using the Piglet-backed OpenGL ES 2.0 renderer. Hardware target: 60 FPS at 1080p with vertical sync. Console FPS verification is pending user testing.`,
               target_commitish: context.payload.repository.default_branch,
               draft: false, prerelease: false, make_latest: 'true'
             });

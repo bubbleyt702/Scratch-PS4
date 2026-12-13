@@ -2,27 +2,17 @@
 
 A native C++ Scratch-style editor for jailbroken PlayStation 4. The application is designed to work offline and does not use a browser engine, WebKit, Chromium, HTML, or a remote editor.
 
-## Current milestone: v0.5
+## Current milestone: v1.0 GPU-rendering foundation
 
-The native project browser, stage/sprite preview and first controller-driven block graph editor are implemented in source.
+The editor now builds against the Piglet-backed SDL-PS4 fork. SDL renderer calls are routed through its OpenGL ES 2.0 backend instead of the older software/framebuffer SDL port. The application requests an accelerated renderer with vertical sync, rejects software-renderer fallback, logs renderer capabilities to `/data/Scratch-PS4.log`, and uses a tighter 60 Hz frame pacer only if vsync is unavailable.
 
-Implemented in this milestone:
-- OpenOrbis + SDL2 PS4 application entry point.
-- 16:9 layout using a 1920×1080 logical canvas with proportional rendering from the 1280×720 design grid.
-- Scratch-inspired editor layout: category rail, block palette, scripts workspace, stage and sprite panel.
-- Native DualShock 4 navigation using the PS4 Pad API, including project selection, creation and sprite-panel selection.
-- Native stage rendering with a simple backdrop, Cat and Ball sprites, and an Add Sprite action.
-- Controller-driven block placement from the category palette into the scripts workspace.
-- Automatic vertical stacking with Scratch-style next/parent links, block selection, duplicate/delete, undo/redo and project JSON save.
-- Keyboard navigation events for development/testing.
-- PS4 application icon, Makefile and GitHub Actions PKG workflow.
-- Automatic release sequence: v0.1 through v0.10, then v1.0 through v1.12, then v2.0 and onward.
+The v0.1–v0.5 editor foundation includes the native project browser, stage/sprite preview, category palette, controller-driven block placement, linear block links, block selection, duplicate/delete, undo/redo and project JSON save. Saved blocks are not yet reloaded into the editor, scripts do not execute, and SB3 import/export remains unfinished.
 
-Implemented in v0.2–v0.5 source: local project listing/creation, a starter Scratch-shaped `project.json`, native stage and built-in sprites, a controller-operated block palette/workspace, basic block graph links, duplicate/delete, undo/redo and saving the block graph into the project's JSON. v0.5 does not yet load saved blocks back into the editor, support freeform mouse dragging, validate every Scratch connection/input, or execute scripts. SB3 ZIP import/export, costume loading, editable sprite properties and runtime execution remain unfinished. v0.3 has been confirmed working by the user; v0.5 is awaiting CI and console verification.
+**Performance status:** v1.0 is a GPU-rendering and frame-pacing change, not a verified 60 FPS claim. GitHub Actions can validate compilation and packaging; sustained 60 FPS must be confirmed on a real PS4.
 
 ## Native-only requirement
 
-The editor UI is written in C++ and rendered with SDL2. It will not embed the Scratch web GUI or a browser engine. The target is to reproduce the Scratch 3.0 workflow and appearance through native PS4 UI components.
+The editor UI is written in C++ and rendered with SDL2 using the PS4 Piglet/OpenGL ES 2.0 accelerated backend. It will not embed the Scratch web GUI or a browser engine. The target is to reproduce the Scratch 3.0 workflow and appearance through native PS4 UI components.
 
 ## Planned editor scope before v1.0
 
@@ -38,7 +28,7 @@ The C++ Scratch Everywhere project is being evaluated as a runtime foundation on
 
 ## Build
 
-GitHub Actions uses the PS4 Calculator repository's proven OpenOrbis v0.5.4 + SDL2 v1.0 build/package pattern. A successful CI package is not considered PS4-tested until it is installed and checked on real hardware.
+GitHub Actions uses OpenOrbis v0.5.4 and builds the pinned `bucanero/SDL-PS4` Piglet/GLES2 backend from source before linking the app. A successful CI package is not considered PS4-tested until it is installed and checked on real hardware.
 
 ## Project data location
 

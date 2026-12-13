@@ -6,6 +6,10 @@
 #include <cstdint>
 #include "project_store.h"
 
+#ifndef APP_VERSION
+#define APP_VERSION "DEV"
+#endif
+
 static const int W=1280, H=720;
 static const int WINDOW_W=1920, WINDOW_H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
@@ -60,11 +64,13 @@ static void drawFps(SDL_Renderer*r,int x,int y){
 static void paceFrame(uint64_t frameStart,bool vsync){
  if(vsync)return;
  const uint64_t frequency=SDL_GetPerformanceFrequency();
- const uint64_t target=(frequency*1000ULL)/60ULL;
- uint64_t now=SDL_GetPerformanceCounter();
- if(now-frameStart<target){
-  uint64_t remaining=target-(now-frameStart);
-  if(remaining>frequency/1000ULL)SDL_Delay((Uint32)((remaining*1000ULL)/frequency-1));
+ const uint64_t target=(frequency+30ULL)/60ULL;
+ for(;;){
+  const uint64_t elapsed=SDL_GetPerformanceCounter()-frameStart;
+  if(elapsed>=target)break;
+  const uint64_t remaining=target-elapsed;
+  if(remaining>frequency/500ULL)SDL_Delay(1);
+  else if(remaining>frequency/2000ULL)SDL_Delay(0);
  }
 }
 static void label(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){text(r,s,x,y,scale,c);}
@@ -174,6 +180,7 @@ static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
 int main(int argc,char**argv){
  (void)argc;(void)argv;logLine("SCRATCH_PS4_V0_1_ENTRY");
  SDL_SetHint(SDL_HINT_RENDER_BATCHING,"1");
+ SDL_SetHint(SDL_HINT_RENDER_DRIVER,"opengles2");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");for(;;)SDL_Delay(1000);}
  OrbisUserServiceInitializeParams up{};up.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
  int uid=-1;if(sceUserServiceInitialize(&up)!=0)logLine("USER_SERVICE_INIT_FAILED");
@@ -184,11 +191,15 @@ int main(int argc,char**argv){
  SDL_Window*win=SDL_CreateWindow("Scratch PS4",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,WINDOW_W,WINDOW_H,SDL_WINDOW_SHOWN);
  if(!win){logLine("WINDOW_FAILED");for(;;)SDL_Delay(1000);}
  SDL_Renderer*r=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);
- if(!r){logLine("ACCELERATED_RENDERER_FAILED");logLine(SDL_GetError());r=SDL_CreateRenderer(win,-1,0);if(r)logLine("SOFTWARE_RENDERER_FALLBACK");}
- if(!r){logLine("RENDERER_FAILED");logLine(SDL_GetError());for(;;)SDL_Delay(1000);}
+ if(!r){logLine("GPU_RENDERER_CREATE_FAILED");logLine(SDL_GetError());for(;;)SDL_Delay(1000);}
+ SDL_RendererInfo rendererInfo{};
+ if(SDL_GetRendererInfo(r,&rendererInfo)!=0){logLine("RENDERER_INFO_FAILED");logLine(SDL_GetError());for(;;)SDL_Delay(1000);}
+ const bool accelerated=(rendererInfo.flags&SDL_RENDERER_ACCELERATED)!=0;
+ const bool hasVsync=(rendererInfo.flags&SDL_RENDERER_PRESENTVSYNC)!=0;
+ char info[192];snprintf(info,sizeof(info),"RENDERER: %s FLAGS: %u ACCELERATED: %d VSYNC: %d",rendererInfo.name?rendererInfo.name:"unknown",rendererInfo.flags,accelerated?1:0,hasVsync?1:0);logLine(info);
+ if(!accelerated){logLine("GPU_RENDERER_REQUIRED_SOFTWARE_RENDERER_REJECTED");for(;;)SDL_Delay(1000);}
+ if(!hasVsync)logLine("VSYNC_UNAVAILABLE_USING_60HZ_FRAME_PACER");
  SDL_RenderSetLogicalSize(r,W,H);
- SDL_RendererInfo rendererInfo{};bool hasVsync=SDL_GetRendererInfo(r,&rendererInfo)==0&&(rendererInfo.flags&SDL_RENDERER_PRESENTVSYNC);
- if(SDL_GetRendererInfo(r,&rendererInfo)==0){char info[160];snprintf(info,sizeof(info),"RENDERER: %s FLAGS: %u",rendererInfo.name?rendererInfo.name:"unknown",rendererInfo.flags);logLine(info);}
  char driverCount[64];snprintf(driverCount,sizeof(driverCount),"RENDER DRIVERS: %d",SDL_GetNumRenderDrivers());logLine(driverCount);
  fpsWindowStart=SDL_GetPerformanceCounter();
  int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=true;int browserFocus=0,projectIndex=0;scratchProjectsRefresh();uint32_t prev=0;OrbisPadData pd{};
@@ -241,7 +252,7 @@ int main(int argc,char**argv){
   rect(r,0,0,W,H,C(245,247,250));
   rect(r,0,0,W,54,C(255,255,255));rect(r,0,52,W,2,C(220,225,232));
   rect(r,12,10,34,34,C(76,151,255));label(r,"S",22,18,3,C(255,255,255));label(r,"SCRATCH",56,17,3,C(48,54,64));label(r,"PS4 NATIVE EDITOR",190,22,1,C(105,112,124));
-  rect(r,1012,10,112,32,C(238,242,247));label(r,"V0.8",1044,21,2,C(70,80,95));rect(r,1136,10,132,32,zone==4?C(39,115,210):C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
+  rect(r,1012,10,112,32,C(238,242,247));label(r,APP_VERSION,1044,21,2,C(70,80,95));rect(r,1136,10,132,32,zone==4?C(39,115,210):C(76,151,255));label(r,"SAVE",1180,21,2,C(255,255,255));
   // category rail
   rect(r,0,54,132,666,C(38,44,56));
   for(int i=0;i<8;i++)drawCat(r,8,68+i*54,zone==0&&cat==i,i);

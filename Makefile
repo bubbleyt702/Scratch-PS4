@@ -1,5 +1,6 @@
 TITLE := Scratch PS4
-VERSION ?= 00.01
+VERSION ?= 01.00
+APP_VERSION ?= v1.0
 TITLE_ID := SCRT00001
 CONTENT_ID := IV0000-SCRT00001_00-SCRATCHPS4NATIVE
 TOOLCHAIN := $(OO_PS4_TOOLCHAIN)
@@ -8,8 +9,8 @@ CXX := clang++
 LD := ld.lld
 PKG := $(TOOLCHAIN)/bin/linux
 INTDIR := build
-LIBS := -lc -lkernel -lc++ -lSceLibcInternal -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSDL2
-CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -O3 -ffast-math -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1
+LIBS := -lc -lkernel -lc++ -lSceLibcInternal -lSceSystemService -lSceSysUtil -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lScePigletv2VSH -lSDL2
+CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -O3 -ffast-math -DAPP_VERSION=\"$(APP_VERSION)\" -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TOOLCHAIN)/lib $(LIBS) $(TOOLCHAIN)/lib/crt1.o
 SOURCES := $(wildcard src/*.cpp)
 OBJECTS := $(patsubst src/%.cpp,$(INTDIR)/%.o,$(SOURCES))
