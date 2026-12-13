@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <cstdlib>
 #include <sys/resource.h>
 #include "project_store.h"
 
@@ -129,6 +130,10 @@ static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
 using EditorBlock = ScratchEditorBlock;
 static EditorBlock editorBlocks[64];
 static int editorBlockCount=0, selectedEditorBlock=0;
+static bool scriptRunning=false, spriteVisible=true;
+static int scriptCursor=0, stageSpriteX=0, stageSpriteY=0, spriteSize=100;
+static uint32_t nextScriptStep=0;
+static char speechText[96]="";
 static EditorBlock undoHistory[16][64], redoHistory[16][64];
 static int undoCounts[16], redoCounts[16], undoSize=0, redoSize=0;
 static const char* blockOpcodes[8][6]={
@@ -168,6 +173,10 @@ static void addEditorBlock(int category,int index){
  snprintf(b.opcode,sizeof(b.opcode),"%s",blockOpcodes[category][index]);snprintf(b.title,sizeof(b.title),"%s",blocks[category][index]);snprintf(b.inputs,sizeof(b.inputs),"%s",blockInputs[category][index]);b.category=category;
  editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();
 }
+static void moveEditorBlockDown(){
+ if(selectedEditorBlock<0||selectedEditorBlock>=editorBlockCount-1)return;
+ saveUndo();EditorBlock tmp=editorBlocks[selectedEditorBlock];editorBlocks[selectedEditorBlock]=editorBlocks[selectedEditorBlock+1];editorBlocks[selectedEditorBlock+1]=tmp;selectedEditorBlock++;rebuildBlockLinks();
+}
 static void duplicateEditorBlock(){if(editorBlockCount>=64||editorBlockCount==0)return;saveUndo();int src=selectedEditorBlock;if(src<0||src>=editorBlockCount)src=editorBlockCount-1;editorBlocks[editorBlockCount]=editorBlocks[src];editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
 static void deleteEditorBlock(){if(editorBlockCount==0)return;saveUndo();if(selectedEditorBlock<0||selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;for(int i=selectedEditorBlock;i<editorBlockCount-1;i++)editorBlocks[i]=editorBlocks[i+1];editorBlockCount--;if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
 static void undoEditor(){if(!undoSize)return;if(redoSize<16){memcpy(redoHistory[redoSize],editorBlocks,sizeof(editorBlocks));redoCounts[redoSize++]=editorBlockCount;}undoSize--;memcpy(editorBlocks,undoHistory[undoSize],sizeof(editorBlocks));editorBlockCount=undoCounts[undoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
@@ -186,12 +195,42 @@ static bool saveEditorBlocks(int projectIndex){
  return scratchProjectSaveEditorBlocks(projectIndex,editorBlocks,editorBlockCount);
 }
 static void drawWorkspaceBlock(SDL_Renderer*r,int x,int y,int w,const char*title,SDL_Color color,bool selected){
+ // Interlocking top and bottom tabs make the stack read as connected Scratch blocks.
  rect(r,x,y,w,48,color);rect(r,x,y,w,48,selected?C(35,45,60):C(0,0,0),true);
  rect(r,x+18,y-5,34,10,color);rect(r,x+18,y-5,34,10,selected?C(35,45,60):C(0,0,0),true);
  rect(r,x+18,y+43,34,10,color);rect(r,x+18,y+43,34,10,selected?C(35,45,60):C(0,0,0),true);
+ rect(r,x+18,y+43,34,5,color);
  label(r,title,x+12,y+20,1,C(255,255,255));
 }
 
+static double blockNumber(const EditorBlock& b,const char* key,double fallback){
+ const char* p=strstr(b.inputs,key);if(!p)return fallback;p=strchr(p,':');if(!p)return fallback;p++;
+ while(*p&&((*p<'0'||*p>'9')&&*p!='-'&&*p!='.'))p++;
+ if(!*p)return fallback;char* end=nullptr;double v=strtod(p,&end);return end==p?fallback:v;
+}
+static void runScript(){
+ scriptRunning=true;scriptCursor=0;stageSpriteX=0;stageSpriteY=0;spriteVisible=true;spriteSize=100;speechText[0]=0;nextScriptStep=SDL_GetTicks();
+ logLine("SCRIPT_STARTED_GREEN_FLAG");
+}
+static void stopScript(){scriptRunning=false;logLine("SCRIPT_STOPPED");}
+static void executeNextBlock(){
+ if(!scriptRunning)return;
+ if(scriptCursor>=editorBlockCount){stopScript();return;}
+ const EditorBlock& b=editorBlocks[scriptCursor++];
+ const char* op=b.opcode;
+ if(strncmp(op,"event_when",10)==0||strcmp(op,"event_broadcast")==0||strcmp(op,"event_broadcastandwait")==0)return;
+ if(strcmp(op,"motion_movesteps")==0)stageSpriteX+=(int)blockNumber(b,"STEPS",10);
+ else if(strcmp(op,"motion_changexby")==0)stageSpriteX+=(int)blockNumber(b,"DX",10);
+ else if(strcmp(op,"motion_changeyby")==0)stageSpriteY+=(int)blockNumber(b,"DY",10);
+ else if(strcmp(op,"motion_goto")==0){stageSpriteX=0;stageSpriteY=0;}
+ else if(strcmp(op,"looks_say")==0||strcmp(op,"looks_think")==0){
+  const char* p=strstr(b.inputs,"MESSAGE");if(p&&(p=strchr(p,':'))){p=strchr(p,'"');if(p){p++;const char* e=strchr(p,'"');size_t n=e?(size_t)(e-p):0;if(n>=sizeof(speechText))n=sizeof(speechText)-1;memcpy(speechText,p,n);speechText[n]=0;}}
+ }else if(strcmp(op,"looks_show")==0)spriteVisible=true;
+ else if(strcmp(op,"looks_changesizeby")==0){spriteSize+=(int)blockNumber(b,"CHANGE",10);if(spriteSize<10)spriteSize=10;if(spriteSize>200)spriteSize=200;}
+ else if(strcmp(op,"control_wait")==0){uint32_t delay=(uint32_t)(blockNumber(b,"DURATION",1)*1000.0);if(delay>10000)delay=10000;nextScriptStep=SDL_GetTicks()+delay;return;}
+ else if(strcmp(op,"control_stop")==0){stopScript();return;}
+ if(scriptCursor>=editorBlockCount)stopScript();
+}
 static void drawCatSprite(SDL_Renderer*r,int cx,int cy,int scale){
  SDL_Color fur=C(245,153,48);
  rect(r,cx-31*scale,cy-12*scale,62*scale,52*scale,fur);
@@ -261,15 +300,16 @@ int main(int argc,char**argv){
    if(pressed&ORBIS_PAD_BUTTON_RIGHT){if(browser)browserFocus=1;else zone=(zone+1)%5;}
    if(pressed&ORBIS_PAD_BUTTON_UP){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+editorBlockCount-1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);}
    if(pressed&ORBIS_PAD_BUTTON_DOWN){if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+1)%n;}else if(zone==0)cat=(cat+1)%8;else if(zone==1)block=(block+1)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);}
-   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;loadEditorBlocks(projectIndex);spriteCount=1;sprite=0;browser=false;}}else if(scratchProjectOpenable(projectIndex)){loadEditorBlocks(projectIndex);spriteCount=1;sprite=0;browser=false;}}else if(zone==1)addEditorBlock(cat,block);else if(zone==3&&sprite==spriteCount&&spriteCount<2){spriteCount++;sprite=1;}else if(zone==4){if(saveEditorBlocks(projectIndex))logLine("BLOCK_GRAPH_SAVED");else logLine("BLOCK_GRAPH_SAVE_FAILED");}}
-   if(pressed&ORBIS_PAD_BUTTON_TRIANGLE){if(!browser&&zone==2)duplicateEditorBlock();}
-   if(pressed&ORBIS_PAD_BUTTON_SQUARE){if(!browser&&zone==2)deleteEditorBlock();}
+   if(pressed&ORBIS_PAD_BUTTON_CROSS){if(browser){if(browserFocus==1){if(scratchProjectCreate()){scratchProjectsRefresh();projectIndex=scratchProjectsCount()-1;loadEditorBlocks(projectIndex);spriteCount=1;sprite=0;browser=false;}}else if(scratchProjectOpenable(projectIndex)){loadEditorBlocks(projectIndex);spriteCount=1;sprite=0;browser=false;}}else if(zone==1)addEditorBlock(cat,block);else if(zone==2)moveEditorBlockDown();else if(zone==3&&sprite==spriteCount&&spriteCount<2){spriteCount++;sprite=1;}else if(zone==4){if(saveEditorBlocks(projectIndex))logLine("BLOCK_GRAPH_SAVED");else logLine("BLOCK_GRAPH_SAVE_FAILED");}}
+   if(pressed&ORBIS_PAD_BUTTON_TRIANGLE){if(!browser&&zone==2)duplicateEditorBlock();else if(!browser&&zone==4)stopScript();}
+   if(pressed&ORBIS_PAD_BUTTON_SQUARE){if(!browser&&zone==2)deleteEditorBlock();else if(!browser&&zone==4)runScript();}
    if(pressed&ORBIS_PAD_BUTTON_L1){if(!browser)undoEditor();}
    if(pressed&ORBIS_PAD_BUTTON_R1){if(!browser)redoEditor();}
    if(pressed&ORBIS_PAD_BUTTON_CIRCLE){if(!browser){browser=true;scratchProjectsRefresh();}logLine("CIRCLE_BACK");}
    if(pressed&ORBIS_PAD_BUTTON_OPTIONS){logLine("OPTIONS_EXIT");running=false;}
    prev=b;
   }
+  if(scriptRunning&&SDL_GetTicks()>=nextScriptStep)executeNextBlock();
   if(browser){
    rect(r,0,0,1280,720,C(242,245,250));rect(r,0,0,1280,72,C(255,255,255));rect(r,0,70,1280,2,C(218,224,233));
    rect(r,30,18,38,38,C(76,151,255));label(r,"S",42,27,3,C(255,255,255));label(r,"SCRATCH",82,25,3,C(45,53,66));label(r,"PROJECTS",240,31,1,C(112,122,138));
@@ -309,13 +349,17 @@ int main(int argc,char**argv){
   rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
   // Native stage backdrop and sprite renderer (no browser or remote assets).
   {SDL_Point dots[128];int n=0;for(int yy=105;yy<360;yy+=32)for(int xx=921;xx<1261;xx+=32)if(n<128)dots[n++]={xx,yy};SDL_SetRenderDrawColor(r,239,243,248,255);SDL_RenderDrawPoints(r,dots,n);}
-  if(spriteCount>0)drawCatSprite(r,1088,232,1);
+  if(spriteCount>0&&spriteVisible)drawCatSprite(r,1088+stageSpriteX*0.70,232-stageSpriteY*0.70,1);
   if(spriteCount>1)drawBallSprite(r,1170,278,17);
+  if(speechText[0]){rect(r,1000,132,176,32,C(255,255,255));rect(r,1000,132,176,32,C(70,80,95),true);label(r,speechText,1008,144,1,C(45,53,65));}
+  rect(r,920,324,92,28,scriptRunning?C(70,170,100):C(50,190,100));label(r,"GREEN FLAG",925,334,1,C(255,255,255));
+  rect(r,1018,324,72,28,C(210,75,75));label(r,"STOP",1034,334,1,C(255,255,255));
+  if(scriptRunning)label(r,"RUNNING",1102,334,1,C(40,140,75));
   label(r,"SPRITES",920,382,2,C(65,72,82));
   rect(r,920,410,342,70,C(255,255,255));rect(r,920,410,342,70,zone==3&&sprite==0?C(76,151,255):C(220,225,232),true);rect(r,936,419,48,48,C(255,211,122));label(r,"CAT",1002,427,2,C(65,72,82));label(r,"X 0  Y 0  SIZE 100",1002,450,1,C(130,137,148));
   if(spriteCount>1){rect(r,920,486,342,70,C(255,255,255));rect(r,920,486,342,70,zone==3&&sprite==1?C(76,151,255):C(220,225,232),true);rect(r,936,495,48,48,C(111,207,137));label(r,"BALL",1002,503,2,C(65,72,82));label(r,"X 80  Y -40  SIZE 100",1002,526,1,C(130,137,148));}
   int addY=spriteCount>1?562:486;rect(r,920,addY,342,54,C(255,255,255));rect(r,920,addY,342,54,zone==3&&sprite==spriteCount?C(76,151,255):C(220,225,232),true);label(r,"+ ADD SPRITE",1002,addY+20,2,C(76,151,255));
-  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD MOVE   X ADD   TRIANGLE DUPLICATE   SQUARE DELETE   L1/R1 UNDO/REDO",18,701,1,C(225,231,239));label(r,"O BACK   SAVE TO PROJECT",900,701,1,C(145,157,174));
+  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD SELECT   X ADD / MOVE DOWN   SQUARE RUN   TRIANGLE STOP   L1/R1 UNDO/REDO",18,701,1,C(225,231,239));label(r,"O BACK   SAVE TO PROJECT",900,701,1,C(145,157,174));
   // focus indicator for active region
   if(zone==0){rect(r,4,64,124,8,C(255,255,255),true);}
   if(zone==1){rect(r,138,100+block*48,236,40,C(40,90,150),true);}
