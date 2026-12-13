@@ -9,7 +9,7 @@ CXX := clang++
 LD := ld.lld
 PKG := $(TOOLCHAIN)/bin/linux
 INTDIR := build
-LIBS := -lc -lkernel -lc++ -lSceLibcInternal -lSceSystemService -lSceSysUtil -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lScePigletv2VSH -lSDL2
+LIBS := -lc -lkernel -lc++ -lSceLibcInternal -lSceSystemService -lSceSysUtil -lSceUserService -lSceVideoOut -lSceAudioOut -lScePad -lSceSysmodule -lSDL2 -lScePigletv2VSH
 CXXFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c -O3 -ffast-math -DAPP_VERSION=\"$(APP_VERSION)\" -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x --eh-frame-hdr -L$(TOOLCHAIN)/lib $(LIBS) $(TOOLCHAIN)/lib/crt1.o
 SOURCES := $(wildcard src/*.cpp)
