@@ -33,19 +33,53 @@ static const unsigned char* glyph(char ch){
  static const unsigned char dash[7]={0,0,0,31,0,0,0},dot[7]={0,0,0,0,0,12,12},colon[7]={0,12,12,0,12,12,0},slash[7]={1,2,2,4,8,8,16},plus[7]={0,4,4,31,4,4,0};
  switch(ch){case '-':return dash;case '.':return dot;case ':':return colon;case '/':return slash;case '+':return plus;default:return blank;}
 }
+static SDL_Texture* fontAtlas=nullptr;
+static bool initFontAtlas(SDL_Renderer*r){
+ if(fontAtlas)return true;
+ const int first=32,last=126,count=last-first+1,cellW=6,cellH=7;
+ SDL_Surface* surface=SDL_CreateRGBSurfaceWithFormat(0,count*cellW,cellH,32,SDL_PIXELFORMAT_ARGB8888);
+ if(!surface)return false;
+ if(SDL_LockSurface(surface)!=0){SDL_FreeSurface(surface);return false;}
+ for(int ch=first;ch<=last;ch++){
+  char normalized=(char)ch;if(normalized>='a'&&normalized<='z')normalized-=32;
+  const unsigned char*g=glyph(normalized);
+  for(int yy=0;yy<cellH;yy++){
+   Uint32* row=(Uint32*)((Uint8*)surface->pixels+yy*surface->pitch);
+   for(int xx=0;xx<cellW;xx++){
+    const bool on=xx<5&&(g[yy]&(1<<(4-xx)));
+    row[(ch-first)*cellW+xx]=on?0xFFFFFFFFu:0x00000000u;
+   }
+  }
+ }
+ SDL_UnlockSurface(surface);
+ fontAtlas=SDL_CreateTextureFromSurface(r,surface);
+ SDL_FreeSurface(surface);
+ if(!fontAtlas)return false;
+ SDL_SetTextureBlendMode(fontAtlas,SDL_BLENDMODE_BLEND);
+ return true;
+}
 static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
- // Minimum 2x bitmap text improves couch-distance readability on 1080p TVs.
  const int glyphScale=scale<2?2:scale;
+ if(fontAtlas){
+  SDL_SetTextureColorMod(fontAtlas,c.r,c.g,c.b);
+  SDL_SetTextureAlphaMod(fontAtlas,255);
+  for(;*s;s++,x+=6*glyphScale){
+   unsigned char ch=(unsigned char)*s;
+   if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-32);
+   if(ch<32||ch>126)ch='?';
+   SDL_Rect src{((int)ch-32)*6,0,5,7};
+   SDL_Rect dst{x,y,5*glyphScale,7*glyphScale};
+   SDL_RenderCopy(r,fontAtlas,&src,nullptr==nullptr?&dst:&dst);
+  }
+  return;
+ }
+ // Safe fallback if the GPU texture atlas cannot be created.
  static SDL_Point points[8192];int count=0;
  for(;*s;s++,x+=6*glyphScale){
   char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);
-  for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++){
-   if(g[yy]&(1<<(4-xx))){
-    for(int sy=0;sy<glyphScale;sy++)for(int sx=0;sx<glyphScale;sx++){
-     if(count<(int)(sizeof(points)/sizeof(points[0])))points[count++]={x+xx*glyphScale+sx,y+yy*glyphScale+sy};
-    }
-   }
-  }
+  for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)if(g[yy]&(1<<(4-xx)))
+   for(int sy=0;sy<glyphScale;sy++)for(int sx=0;sx<glyphScale;sx++)
+    if(count<(int)(sizeof(points)/sizeof(points[0])))points[count++]={x+xx*glyphScale+sx,y+yy*glyphScale+sy};
  }
  if(count){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_RenderDrawPoints(r,points,count);}
 }
@@ -272,9 +306,8 @@ static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
 }
 int main(int argc,char**argv){
  (void)argc;(void)argv;char entry[64];snprintf(entry,sizeof(entry),"SCRATCH_PS4_%s_ENTRY",APP_VERSION);logLine(entry);
- // Do not force batching on the PS4 GLES2 renderer; use immediate, predictable draws.
- // Keep SDL command batching enabled: immediate GLES2 draws are too expensive for this UI.\n SDL_SetHint(SDL_HINT_RENDER_BATCHING,"1");
- SDL_SetHint(SDL_HINT_RENDER_DRIVER,"opengles2");
+ // Match the proven SDL-PS4 pattern: let SDL auto-select its only accelerated GLES2
+ // driver. With index=-1 and no explicit driver hint, SDL enables command batching.
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");logLine(SDL_GetError());return 1;}
  int uid=-1;if(sceUserServiceGetInitialUser(&uid)!=0||uid<0){uid=-1;logLine("INITIAL_USER_UNAVAILABLE");}else{logLine("SDL_USER_SERVICE_READY");}
  if(scePadInit()!=0)logLine("PAD_INIT_FAILED");
@@ -291,6 +324,7 @@ int main(int argc,char**argv){
  char info[192];snprintf(info,sizeof(info),"RENDERER: %s FLAGS: %u ACCELERATED: %d VSYNC: %d",rendererInfo.name?rendererInfo.name:"unknown",rendererInfo.flags,accelerated?1:0,hasVsync?1:0);logLine(info);
  if(!accelerated){logLine("GPU_RENDERER_REQUIRED_SOFTWARE_RENDERER_REJECTED");SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 1;}
  if(!hasVsync)logLine("VSYNC_UNAVAILABLE_USING_60HZ_FRAME_PACER");
+ if(initFontAtlas(r))logLine("FONT_ATLAS_READY");else{logLine("FONT_ATLAS_FAILED");logLine(SDL_GetError());}
  if(SDL_RenderSetLogicalSize(r,W,H)!=0){logLine("LOGICAL_SIZE_FAILED");logLine(SDL_GetError());}
  int outputW=0,outputH=0,logicalW=0,logicalH=0;SDL_Rect viewport{};
  SDL_GetRendererOutputSize(r,&outputW,&outputH);SDL_RenderGetLogicalSize(r,&logicalW,&logicalH);SDL_RenderGetViewport(r,&viewport);
