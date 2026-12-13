@@ -84,7 +84,13 @@ jobs:
         working-directory: SDL-PS4
         run: |
           export OPENORBIS="$OO_PS4_TOOLCHAIN"
-          export PS4_TOOLCHAIN_BIN="$OO_PS4_TOOLCHAIN"
+          mkdir -p "$RUNNER_TEMP/oo-sdk/bin"
+          for tool in clang clang++ ld.lld llvm-ar llvm-ranlib llvm-strip; do
+            tool_path="$(find "$OO_PS4_TOOLCHAIN" -type f -name "$tool" -print -quit)"
+            test -n "$tool_path"
+            ln -sf "$tool_path" "$RUNNER_TEMP/oo-sdk/bin/$tool"
+          done
+          export PS4_TOOLCHAIN_BIN="$RUNNER_TEMP/oo-sdk"
           mkdir -p orbis
           cmake -S . -B orbis --toolchain cmake/openorbis.cmake -DCMAKE_BUILD_TYPE=Release -DHAVE_GCC_WERROR_DECLARATION_AFTER_STATEMENT=FALSE
           cmake --build orbis -j "$(nproc)"
