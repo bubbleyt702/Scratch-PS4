@@ -80,7 +80,7 @@ jobs:
           path: SDL-PS4/orbis/libSDL2.a
           key: scratch-ps4-piglet-sdl-c3b571b78a7d97d70c621d149b464ad80310788a
       - name: Build SDL-PS4 with Piglet GLES2 renderer
-        if: steps.cache-sdl2.outputs.cache-hit != "true"
+        if: steps.cache-sdl2.outputs.cache-hit != 'true'
         working-directory: SDL-PS4
         run: |
           export OPENORBIS="$OO_PS4_TOOLCHAIN"
