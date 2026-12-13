@@ -69,7 +69,7 @@ static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
    if(ch<32||ch>126)ch='?';
    SDL_Rect src{((int)ch-32)*6,0,5,7};
    SDL_Rect dst{x,y,5*glyphScale,7*glyphScale};
-   SDL_RenderCopy(r,fontAtlas,&src,nullptr==nullptr?&dst:&dst);
+   SDL_RenderCopy(r,fontAtlas,&src,&dst);
   }
   return;
  }
