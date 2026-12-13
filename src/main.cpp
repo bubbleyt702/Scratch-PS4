@@ -273,7 +273,7 @@ static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
 int main(int argc,char**argv){
  (void)argc;(void)argv;char entry[64];snprintf(entry,sizeof(entry),"SCRATCH_PS4_%s_ENTRY",APP_VERSION);logLine(entry);
  // Do not force batching on the PS4 GLES2 renderer; use immediate, predictable draws.
- SDL_SetHint(SDL_HINT_RENDER_BATCHING,"0");
+ // Keep SDL command batching enabled: immediate GLES2 draws are too expensive for this UI.\n SDL_SetHint(SDL_HINT_RENDER_BATCHING,"1");
  SDL_SetHint(SDL_HINT_RENDER_DRIVER,"opengles2");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");logLine(SDL_GetError());return 1;}
  int uid=-1;if(sceUserServiceGetInitialUser(&uid)!=0||uid<0){uid=-1;logLine("INITIAL_USER_UNAVAILABLE");}else{logLine("SDL_USER_SERVICE_READY");}
