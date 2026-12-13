@@ -17,6 +17,7 @@ static const int WINDOW_W=1920, WINDOW_H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
 static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
 static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_Rect q{x,y,w,h};if(outline)SDL_RenderDrawRect(r,&q);else SDL_RenderFillRect(r,&q);}
+static void resetFrameDrawState(SDL_Renderer*r){SDL_RenderSetClipRect(r,nullptr);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);}
 static void roundRect(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
  if(w<=0||h<=0)return;
  if(radius<1){rect(r,x,y,w,h,c);return;}
@@ -388,6 +389,7 @@ int main(int argc,char**argv){
   if(scriptRunning&&SDL_GetTicks()>=nextScriptStep)executeNextBlock();
   if(browser){
    if(SDL_SetRenderDrawColor(r,242,245,250,255)!=0||SDL_RenderClear(r)!=0){logLine("BROWSER_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
+   resetFrameDrawState(r);
    rect(r,0,0,1280,720,C(242,245,250));rect(r,0,0,1280,72,C(255,255,255));rect(r,0,70,1280,2,C(218,224,233));
    rect(r,30,18,38,38,C(76,151,255));label(r,"S",42,27,3,C(255,255,255));label(r,"SCRATCH",82,25,3,C(45,53,66));label(r,"PROJECTS",240,31,1,C(112,122,138));
    label(r,"MY PROJECTS",54,112,3,C(46,55,70));label(r,"CREATE, OPEN AND CONTINUE OFFLINE",54,145,1,C(119,129,145));
@@ -404,6 +406,7 @@ int main(int argc,char**argv){
    SDL_RenderPresent(r);paceFrame(frameStart,hasVsync);continue;
   }
   if(SDL_SetRenderDrawColor(r,245,247,250,255)!=0||SDL_RenderClear(r)!=0){logLine("EDITOR_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
+  resetFrameDrawState(r);
   rect(r,0,0,W,H,C(245,247,250));
   rect(r,0,0,W,54,C(76,151,255));rect(r,0,52,W,2,C(61,135,230));
   roundRect(r,12,10,34,34,6,C(255,255,255));label(r,"S",22,18,3,C(76,151,255));label(r,"SCRATCH",56,17,3,C(255,255,255));label(r,"PS4 NATIVE EDITOR",190,22,1,C(232,242,255));
