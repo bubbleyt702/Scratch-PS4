@@ -21,16 +21,27 @@ static void resetFrameDrawState(SDL_Renderer*r){SDL_RenderSetClipRect(r,nullptr)
 static void roundRect(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
  if(w<=0||h<=0)return;
  if(radius<1){rect(r,x,y,w,h,c);return;}
- if(radius>w/2)radius=w/2;if(radius>h/2)radius=h/2;
+ if(radius>w/2)radius=w/2;
+ if(radius>h/2)radius=h/2;
  SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);
- for(int yy=0;yy<h;yy++){
-  int inset=0;
-  if(yy<radius||yy>=h-radius){
-   int dy=yy<radius?radius-yy-1:yy-(h-radius);
-   int rr=radius*radius-dy*dy;
-   while(inset<radius&&inset*inset+dy*dy<radius*radius)inset++;
-  }
+
+ // Fill the straight middle in one call. The previous implementation drew
+ // every scanline and used the circle half-width as an inset, reversing the
+ // corner profile and producing visibly incorrect rounded corners.
+ SDL_Rect middle{x,y+radius,w,h-2*radius};
+ if(middle.h>0)SDL_RenderFillRect(r,&middle);
+
+ // Only the top and bottom corner bands need individual scanlines.
+ // This reduces draw calls for tall rounded panels and fixes their silhouette.
+ for(int yy=0;yy<radius;yy++){
+  const int dy=radius-yy-1;
+  int halfWidth=0;
+  while(halfWidth<radius &&
+        halfWidth*halfWidth+dy*dy<radius*radius)halfWidth++;
+  const int inset=radius-halfWidth;
   SDL_RenderDrawLine(r,x+inset,y+yy,x+w-inset-1,y+yy);
+  const int bottomY=y+h-1-yy;
+  SDL_RenderDrawLine(r,x+inset,bottomY,x+w-inset-1,bottomY);
  }
 }
 static void roundOutline(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
