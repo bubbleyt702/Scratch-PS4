@@ -190,9 +190,7 @@ int main(int argc,char**argv){
  SDL_SetHint(SDL_HINT_RENDER_BATCHING,"1");
  SDL_SetHint(SDL_HINT_RENDER_DRIVER,"opengles2");
  if(SDL_Init(SDL_INIT_VIDEO)!=0){logLine("SDL_INIT_FAILED");logLine(SDL_GetError());return 1;}
- OrbisUserServiceInitializeParams up{};up.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
- int uid=-1;if(sceUserServiceInitialize(&up)!=0)logLine("USER_SERVICE_INIT_FAILED");
- if(sceUserServiceGetInitialUser(&uid)!=0||uid<0)uid=-1;
+ int uid=-1;if(sceUserServiceGetInitialUser(&uid)!=0||uid<0){uid=-1;logLine("INITIAL_USER_UNAVAILABLE");}else{logLine("SDL_USER_SERVICE_READY");}
  if(scePadInit()!=0)logLine("PAD_INIT_FAILED");
  int pad=-1;if(uid>=0)pad=scePadOpen(uid,ORBIS_PAD_PORT_TYPE_STANDARD,0,nullptr);
  if(pad<0)logLine("PAD_OPEN_FAILED");else logLine("PAD_OPEN_OK");
