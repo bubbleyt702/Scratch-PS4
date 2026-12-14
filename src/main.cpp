@@ -15,40 +15,44 @@
 static const int W=1280, H=720;
 static const int WINDOW_W=1920, WINDOW_H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
+static SDL_Texture* solidPixelTexture=nullptr;
 static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
-static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_Rect q{x,y,w,h};if(outline)SDL_RenderDrawRect(r,&q);else SDL_RenderFillRect(r,&q);}
+static bool initSolidPixelTexture(SDL_Renderer*r){
+ if(solidPixelTexture)return true;
+ solidPixelTexture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA8888,SDL_TEXTUREACCESS_STATIC,1,1);
+ if(!solidPixelTexture)return false;
+ const Uint32 white=0xFFFFFFFFu;
+ if(SDL_UpdateTexture(solidPixelTexture,nullptr,&white,sizeof(white))!=0){
+  SDL_DestroyTexture(solidPixelTexture);solidPixelTexture=nullptr;return false;
+ }
+ SDL_SetTextureBlendMode(solidPixelTexture,SDL_BLENDMODE_NONE);
+ SDL_SetTextureScaleMode(solidPixelTexture,SDL_ScaleModeNearest);
+ return true;
+}
+static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){
+ if(w<=0||h<=0)return;
+ SDL_Rect q{x,y,w,h};
+ if(outline){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_RenderDrawRect(r,&q);return;}
+ if(solidPixelTexture){
+  SDL_SetTextureColorMod(solidPixelTexture,c.r,c.g,c.b);
+  SDL_SetTextureAlphaMod(solidPixelTexture,c.a);
+  SDL_RenderCopy(r,solidPixelTexture,nullptr,&q);
+ }else{
+  SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);
+  SDL_RenderFillRect(r,&q);
+ }
+}
 static void resetFrameDrawState(SDL_Renderer*r){SDL_RenderSetClipRect(r,nullptr);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);}
 static void roundRect(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
- if(w<=0||h<=0)return;
- if(radius<1){rect(r,x,y,w,h,c);return;}
- if(radius>w/2)radius=w/2;
- if(radius>h/2)radius=h/2;
- SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);
-
- // Fill the straight middle in one call. The previous implementation drew
- // every scanline and used the circle half-width as an inset, reversing the
- // corner profile and producing visibly incorrect rounded corners.
- SDL_Rect middle{x,y+radius,w,h-2*radius};
- if(middle.h>0)SDL_RenderFillRect(r,&middle);
-
- // Only the top and bottom corner bands need individual scanlines.
- // This reduces draw calls for tall rounded panels and fixes their silhouette.
- for(int yy=0;yy<radius;yy++){
-  const int dy=radius-yy-1;
-  int halfWidth=0;
-  while(halfWidth<radius &&
-        halfWidth*halfWidth+dy*dy<radius*radius)halfWidth++;
-  const int inset=radius-halfWidth;
-  SDL_RenderDrawLine(r,x+inset,y+yy,x+w-inset-1,y+yy);
-  const int bottomY=y+h-1-yy;
-  SDL_RenderDrawLine(r,x+inset,bottomY,x+w-inset-1,bottomY);
- }
+ (void)radius;
+ // Use the same texture-backed rectangle path as panel backgrounds.
+ // The Piglet GLES2 line/point primitive path was producing malformed
+ // scanline geometry on the PS4, so rounded scanline construction is avoided.
+ rect(r,x,y,w,h,c);
 }
 static void roundOutline(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
  (void)radius;
- SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);
- SDL_Rect outline{x,y,w,h};
- SDL_RenderDrawRect(r,&outline);
+ rect(r,x,y,w,h,c,true);
 }
 static const unsigned char* glyph(char ch){
  static const unsigned char f[36][7]={
@@ -358,6 +362,7 @@ int main(int argc,char**argv){
  char info[192];snprintf(info,sizeof(info),"RENDERER: %s FLAGS: %u ACCELERATED: %d VSYNC: %d",rendererInfo.name?rendererInfo.name:"unknown",rendererInfo.flags,accelerated?1:0,hasVsync?1:0);logLine(info);
  if(!accelerated){logLine("GPU_RENDERER_REQUIRED_SOFTWARE_RENDERER_REJECTED");SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 1;}
  if(!hasVsync)logLine("VSYNC_UNAVAILABLE_USING_60HZ_FRAME_PACER");
+ if(initSolidPixelTexture(r))logLine("SOLID_PIXEL_TEXTURE_READY");else{logLine("SOLID_PIXEL_TEXTURE_FAILED");logLine(SDL_GetError());}
  if(initFontAtlas(r))logLine("FONT_ATLAS_READY");else{logLine("FONT_ATLAS_FAILED");logLine(SDL_GetError());}
  if(SDL_RenderSetLogicalSize(r,W,H)!=0){logLine("LOGICAL_SIZE_FAILED");logLine(SDL_GetError());}
  int outputW=0,outputH=0,logicalW=0,logicalH=0;SDL_Rect viewport{};
