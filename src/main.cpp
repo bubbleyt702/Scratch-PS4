@@ -15,45 +15,26 @@
 static const int W=1280, H=720;
 static const int WINDOW_W=1920, WINDOW_H=1080;
 static void logLine(const char* s){FILE* f=fopen("/data/Scratch-PS4.log","a");if(f){fprintf(f,"%s\n",s);fclose(f);}}
-static SDL_Texture* solidPixelTexture=nullptr;
 static SDL_Color C(int r,int g,int b){return SDL_Color{(Uint8)r,(Uint8)g,(Uint8)b,255};}
-static bool initSolidPixelTexture(SDL_Renderer*r){
- if(solidPixelTexture)return true;
- solidPixelTexture=SDL_CreateTexture(r,SDL_PIXELFORMAT_RGBA8888,SDL_TEXTUREACCESS_STATIC,1,1);
- if(!solidPixelTexture)return false;
- const Uint32 white=0xFFFFFFFFu;
- if(SDL_UpdateTexture(solidPixelTexture,nullptr,&white,sizeof(white))!=0){
-  SDL_DestroyTexture(solidPixelTexture);solidPixelTexture=nullptr;return false;
- }
- SDL_SetTextureBlendMode(solidPixelTexture,SDL_BLENDMODE_NONE);
- SDL_SetTextureScaleMode(solidPixelTexture,SDL_ScaleModeNearest);
- return true;
-}
 static void rect(SDL_Renderer*r,int x,int y,int w,int h,SDL_Color c,bool outline=false){
  if(w<=0||h<=0)return;
- SDL_Rect q{x,y,w,h};
- if(outline){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_RenderDrawRect(r,&q);return;}
- if(solidPixelTexture){
-  SDL_SetTextureColorMod(solidPixelTexture,c.r,c.g,c.b);
-  SDL_SetTextureAlphaMod(solidPixelTexture,c.a);
-  SDL_RenderCopy(r,solidPixelTexture,nullptr,&q);
- }else{
-  SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);
-  SDL_RenderFillRect(r,&q);
- }
+ SDL_SetRenderDrawColor(r,c.r,c.g,c.b,c.a);
+ if(!outline){SDL_Rect q{x,y,w,h};SDL_RenderFillRect(r,&q);return;}
+ const int t=(w<2||h<2)?1:2;
+ SDL_Rect top{x,y,w,t},bottom{x,y+h-t,w,t},left{x,y+t,t,h-2*t},right{x+w-t,y+t,t,h-2*t};
+ SDL_RenderFillRect(r,&top);SDL_RenderFillRect(r,&bottom);
+ if(left.h>0)SDL_RenderFillRect(r,&left);
+ if(right.h>0)SDL_RenderFillRect(r,&right);
 }
 static void resetFrameDrawState(SDL_Renderer*r){SDL_RenderSetClipRect(r,nullptr);SDL_SetRenderDrawBlendMode(r,SDL_BLENDMODE_NONE);}
 static void roundRect(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
- (void)radius;
- // Use the same texture-backed rectangle path as panel backgrounds.
- // The Piglet GLES2 line/point primitive path was producing malformed
- // scanline geometry on the PS4, so rounded scanline construction is avoided.
- rect(r,x,y,w,h,c);
+ if(w<=0||h<=0)return;
+ if(radius<1){rect(r,x,y,w,h,c);return;}
+ if(radius>w/2)radius=w/2;if(radius>h/2)radius=h/2;
+ rect(r,x+radius,y,w-2*radius,h,c);
+ for(int yy=0;yy<radius;yy++){int dy=radius-yy-1,inset=radius;while(inset>0&&inset*inset+dy*dy>radius*radius)inset--;rect(r,x+inset,y+yy,w-2*inset,1,c);rect(r,x+inset,y+h-1-yy,w-2*inset,1,c);}
 }
-static void roundOutline(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){
- (void)radius;
- rect(r,x,y,w,h,c,true);
-}
+static void roundOutline(SDL_Renderer*r,int x,int y,int w,int h,int radius,SDL_Color c){(void)radius;rect(r,x,y,w,h,c,true);}
 static const unsigned char* glyph(char ch){
  static const unsigned char f[36][7]={
  {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},
@@ -98,27 +79,11 @@ static bool initFontAtlas(SDL_Renderer*r){
 static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
  const int glyphScale=scale<2?2:scale;
  if(fontAtlas){
-  SDL_SetTextureColorMod(fontAtlas,c.r,c.g,c.b);
-  SDL_SetTextureAlphaMod(fontAtlas,255);
-  for(;*s;s++,x+=6*glyphScale){
-   unsigned char ch=(unsigned char)*s;
-   if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-32);
-   if(ch<32||ch>126)ch='?';
-   SDL_Rect src{((int)ch-32)*6,0,5,7};
-   SDL_Rect dst{x,y,5*glyphScale,7*glyphScale};
-   SDL_RenderCopy(r,fontAtlas,&src,&dst);
-  }
+  SDL_SetTextureColorMod(fontAtlas,c.r,c.g,c.b);SDL_SetTextureAlphaMod(fontAtlas,255);
+  for(;*s;s++,x+=6*glyphScale){unsigned char ch=(unsigned char)*s;if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-32);if(ch<32||ch>126)ch='?';SDL_Rect src{((int)ch-32)*6,0,5,7},dst{x,y,5*glyphScale,7*glyphScale};SDL_RenderCopy(r,fontAtlas,&src,&dst);}
   return;
  }
- // Safe fallback if the GPU texture atlas cannot be created.
- static SDL_Point points[8192];int count=0;
- for(;*s;s++,x+=6*glyphScale){
-  char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);
-  for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)if(g[yy]&(1<<(4-xx)))
-   for(int sy=0;sy<glyphScale;sy++)for(int sx=0;sx<glyphScale;sx++)
-    if(count<(int)(sizeof(points)/sizeof(points[0])))points[count++]={x+xx*glyphScale+sx,y+yy*glyphScale+sy};
- }
- if(count){SDL_SetRenderDrawColor(r,c.r,c.g,c.b,255);SDL_RenderDrawPoints(r,points,count);}
+ for(;*s;s++,x+=6*glyphScale){char ch=*s;if(ch>='a'&&ch<='z')ch-=32;const unsigned char*g=glyph(ch);for(int yy=0;yy<7;yy++)for(int xx=0;xx<5;xx++)if(g[yy]&(1<<(4-xx)))rect(r,x+xx*glyphScale,y+yy*glyphScale,glyphScale,glyphScale,c);}
 }
 static int displayedFps=0;
 static uint64_t fpsWindowStart=0;
@@ -334,12 +299,7 @@ static void drawCatSprite(SDL_Renderer*r,int cx,int cy,int scale){
  rect(r,cx+8*scale,cy+35*scale,16*scale,13*scale,fur);
 }
 static void drawBallSprite(SDL_Renderer*r,int cx,int cy,int radius){
- SDL_SetRenderDrawColor(r,65,190,105,255);
- for(int y=-radius;y<=radius;y++){
-  int x=radius;
-  while(x>0&&x*x+y*y>radius*radius)x--;
-  SDL_RenderDrawLine(r,cx-x,cy+y,cx+x,cy+y);
- }
+ for(int y=-radius;y<=radius;y++){int x=radius;while(x>0&&x*x+y*y>radius*radius)x--;rect(r,cx-x,cy+y,x*2+1,1,C(65,190,105));}
  rect(r,cx-radius/2,cy-radius/2,radius,5,C(255,255,255));
 }
 int main(int argc,char**argv){
@@ -362,9 +322,9 @@ int main(int argc,char**argv){
  char info[192];snprintf(info,sizeof(info),"RENDERER: %s FLAGS: %u ACCELERATED: %d VSYNC: %d",rendererInfo.name?rendererInfo.name:"unknown",rendererInfo.flags,accelerated?1:0,hasVsync?1:0);logLine(info);
  if(!accelerated){logLine("GPU_RENDERER_REQUIRED_SOFTWARE_RENDERER_REJECTED");SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();return 1;}
  if(!hasVsync)logLine("VSYNC_UNAVAILABLE_USING_60HZ_FRAME_PACER");
- if(initSolidPixelTexture(r))logLine("SOLID_PIXEL_TEXTURE_READY");else{logLine("SOLID_PIXEL_TEXTURE_FAILED");logLine(SDL_GetError());}
- if(initFontAtlas(r))logLine("FONT_ATLAS_READY");else{logLine("FONT_ATLAS_FAILED");logLine(SDL_GetError());}
  if(SDL_RenderSetLogicalSize(r,W,H)!=0){logLine("LOGICAL_SIZE_FAILED");logLine(SDL_GetError());}
+ logLine("LOGICAL_SIZE_CONFIGURED");
+ if(initFontAtlas(r))logLine("FONT_ATLAS_READY");else{logLine("FONT_ATLAS_FAILED");logLine(SDL_GetError());}
  int outputW=0,outputH=0,logicalW=0,logicalH=0;SDL_Rect viewport{};
  SDL_GetRendererOutputSize(r,&outputW,&outputH);SDL_RenderGetLogicalSize(r,&logicalW,&logicalH);SDL_RenderGetViewport(r,&viewport);
  char displayInfo[192];snprintf(displayInfo,sizeof(displayInfo),"DISPLAY OUTPUT=%dx%d LOGICAL=%dx%d VIEWPORT=%d,%d,%d,%d",outputW,outputH,logicalW,logicalH,viewport.x,viewport.y,viewport.w,viewport.h);logLine(displayInfo);
@@ -437,7 +397,7 @@ int main(int argc,char**argv){
   label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X ADDS SELECTED BLOCK",148,448,1,C(130,139,151));
   // scripts workspace
   rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,38,C(255,255,255));rect(r,382,91,520,1,C(229,233,240));roundRect(r,394,59,78,29,6,C(232,242,255));label(r,"CODE",410,68,2,C(76,151,255));label(r,"COSTUMES",488,69,1,C(105,115,130));label(r,"SOUNDS",580,69,1,C(105,115,130));
-  {SDL_Point dots[512];int n=0;for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)if(n<512)dots[n++]={x,y};SDL_SetRenderDrawColor(r,226,230,235,255);SDL_RenderDrawPoints(r,dots,n);}
+  for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)rect(r,x,y,2,2,C(226,230,235));
   if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A COLOURED BLOCK ON THE LEFT",448,192,1,C(100,112,130));}
   int visibleBlockStart=selectedEditorBlock>8?selectedEditorBlock-8:0;
   for(int row=0;row<9&&visibleBlockStart+row<editorBlockCount;row++){int i=visibleBlockStart+row;drawWorkspaceBlock(r,424,122+row*60,420,editorBlocks[i].title,categoryColors[editorBlocks[i].category],i==selectedEditorBlock&&zone==2);}
@@ -446,7 +406,7 @@ int main(int argc,char**argv){
   rect(r,902,54,378,666,C(247,248,250));rect(r,902,54,378,34,C(255,255,255));label(r,"STAGE",920,66,2,C(65,72,82));label(r,"X 480  Y 360",1150,69,1,C(130,137,148));
   rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
   // Native stage backdrop and sprite renderer (no browser or remote assets).
-  {SDL_Point dots[128];int n=0;for(int yy=105;yy<360;yy+=32)for(int xx=921;xx<1261;xx+=32)if(n<128)dots[n++]={xx,yy};SDL_SetRenderDrawColor(r,239,243,248,255);SDL_RenderDrawPoints(r,dots,n);}
+  for(int yy=105;yy<360;yy+=32)for(int xx=921;xx<1261;xx+=32)rect(r,xx,yy,2,2,C(239,243,248));
   if(spriteCount>0&&spriteVisible)drawCatSprite(r,1088+(int)(stageSpriteX*0.70),232-(int)(stageSpriteY*0.70),spriteSize>=150?2:1);
   if(spriteCount>1)drawBallSprite(r,1170,278,17);
   if(speechText[0]){rect(r,1000,132,176,32,C(255,255,255));rect(r,1000,132,176,32,C(70,80,95),true);label(r,speechText,1008,144,1,C(45,53,65));}
