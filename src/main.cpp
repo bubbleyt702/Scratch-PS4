@@ -77,7 +77,7 @@ static bool initFontAtlas(SDL_Renderer*r){
  return true;
 }
 static void text(SDL_Renderer*r,const char*s,int x,int y,int scale,SDL_Color c){
- const int glyphScale=scale<2?2:scale;
+ const int glyphScale=scale<1?1:scale;
  if(fontAtlas){
   SDL_SetTextureColorMod(fontAtlas,c.r,c.g,c.b);SDL_SetTextureAlphaMod(fontAtlas,255);
   for(;*s;s++,x+=6*glyphScale){unsigned char ch=(unsigned char)*s;if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-32);if(ch<32||ch>126)ch='?';SDL_Rect src{((int)ch-32)*6,0,5,7},dst{x,y,5*glyphScale,7*glyphScale};SDL_RenderCopy(r,fontAtlas,&src,&dst);}
@@ -163,7 +163,7 @@ static void drawBlock(SDL_Renderer*r,int x,int y,int w,const char*s,SDL_Color c,
  roundRect(r,x+18,y-4,34,9,4,c);
  rect(r,x+18,y+36,34,4,C(255,255,255));
  if(selected)roundOutline(r,x-3,y-3,w+6,46,10,C(255,255,255));
- label(r,s,x+14,y+15,2,C(255,255,255));
+ label(r,s,x+7,y+15,1,C(255,255,255));
 }
 static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
  SDL_Color c=categoryColors[i];
@@ -481,58 +481,46 @@ int main(int argc,char**argv){
   if(SDL_SetRenderDrawColor(r,245,247,250,255)!=0||SDL_RenderClear(r)!=0){logLine("EDITOR_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
   resetFrameDrawState(r);
   rect(r,0,0,W,H,C(255,255,255));
-  // Scratch editor top bar: blue site chrome, project title and account actions.
-  rect(r,0,0,W,46,C(76,151,255));
-  roundRect(r,10,8,30,30,15,C(255,255,255));
-  label(r,"S",19,15,3,C(76,151,255));
-  label(r,"SCRATCH",48,16,2,C(255,255,255));
-  label(r,"FILE",154,18,1,C(255,255,255));
-  label(r,"EDIT",202,18,1,C(255,255,255));
-  label(r,"TUTORIALS",250,18,1,C(255,255,255));
-  roundRect(r,480,8,380,30,6,C(63,137,226));
-  label(r,"UNTITLED PROJECT",495,18,1,C(255,255,255));
-  roundRect(r,1070,7,84,32,16,C(255,255,255));
-  label(r,"SHARE",1090,18,1,C(76,151,255));
-  roundRect(r,1162,7,108,32,16,C(255,255,255));
-  label(r,"SAVE NOW",1180,18,1,C(76,151,255));
-  // The editor tabs sit on the light toolbar directly above the work area.
-  rect(r,0,46,W,30,C(255,255,255));
-  rect(r,0,74,W,2,C(220,224,230));
-  label(r,"CODE",82,55,1,editorTab==0?C(76,151,255):C(75,85,100));
-  label(r,"COSTUMES",148,55,1,editorTab==1?C(76,151,255):C(75,85,100));
-  label(r,"SOUNDS",244,55,1,editorTab==2?C(76,151,255):C(75,85,100));
-  if(editorTab==0)roundRect(r,76,71,42,3,2,C(76,151,255));
-  if(editorTab==1)roundRect(r,142,71,76,3,2,C(76,151,255));
-  if(editorTab==2)roundRect(r,238,71,60,3,2,C(76,151,255));
-  // Category rail: Scratch's narrow vertical category selector.
-  rect(r,0,76,68,H-76,C(255,255,255));
-  rect(r,67,76,1,H-76,C(225,229,235));
-  const int catY[8]={88,153,218,283,348,413,478,543};
+  // Scratch editor chrome and panel proportions follow the supplied 1280x720 reference.
+  rect(r,0,0,W,40,C(132,84,207));
+  roundRect(r,17,9,59,22,11,C(255,255,255));label(r,"SCRATCH",21,17,1,C(132,84,207));
+  label(r,"SETTINGS",105,17,1,C(255,255,255));label(r,"FILE",204,17,1,C(255,255,255));label(r,"EDIT",281,17,1,C(255,255,255));
+  roundRect(r,349,7,158,27,3,C(157,119,216));label(r,"UNTITLED-116",362,16,1,C(255,255,255));
+  roundRect(r,515,7,48,27,5,C(255,151,35));label(r,"SHARE",523,16,1,C(255,255,255));
+  roundRect(r,573,7,120,27,5,C(112,67,191));label(r,"SEE PROJECT PAGE",582,16,1,C(255,255,255));
+  label(r,"TUTORIALS",726,17,1,C(255,255,255));label(r,"REHANSCRATCH",1170,17,1,C(255,255,255));
+  rect(r,0,40,W,37,C(232,241,255));rect(r,0,75,W,2,C(211,220,233));
+  // Scratch tab strip.
+  roundRect(r,7,48,75,28,9,editorTab==0?C(255,255,255):C(222,231,243));
+  roundRect(r,83,48,91,28,9,editorTab==1?C(255,255,255):C(222,231,243));
+  roundRect(r,175,48,83,28,9,editorTab==2?C(255,255,255):C(222,231,243));
+  label(r,"CODE",25,59,1,editorTab==0?C(112,79,171):C(87,100,118));
+  label(r,"COSTUMES",101,59,1,editorTab==1?C(112,79,171):C(87,100,118));
+  label(r,"SOUNDS",190,59,1,editorTab==2?C(112,79,171):C(87,100,118));
+  // Narrow category rail, palette, scripting canvas and right-side stage.
+  rect(r,0,77,56,613,C(255,255,255));rect(r,55,77,1,613,C(220,224,231));
+  const int catY[8]={82,134,186,238,290,342,394,446};
   for(int i=0;i<8;i++){
    SDL_Color cc=categoryColors[i];
-   roundRect(r,7,catY[i],54,56,7,(zone==0&&cat==i)?C(239,246,255):C(255,255,255));
-   roundRect(r,14,catY[i]+5,40,28,14,cc);
-   label(r,categories[i],11,catY[i]+39,1,(zone==0&&cat==i)?C(55,105,175):C(85,93,105));
-   if(zone==0&&cat==i)roundRect(r,3,catY[i]+4,3,48,2,cc);
+   roundRect(r,4,catY[i],48,47,6,(zone==0&&cat==i)?C(246,242,252):C(255,255,255));
+   roundRect(r,16,catY[i]+2,24,20,12,cc);
+   label(r,categories[i],7,catY[i]+27,1,(zone==0&&cat==i)?C(55,105,175):C(85,93,105));
+   if(zone==0&&cat==i)roundRect(r,2,catY[i]+2,3,42,2,cc);
   }
   // Block palette with the selected category colour and authentic compact cards.
-  rect(r,68,76,230,H-76,C(255,255,255));
-  rect(r,68,76,230,36,C(250,250,250));
-  label(r,categories[cat],82,89,2,categoryColors[cat]);
-  rect(r,68,111,230,1,C(232,235,240));
-  for(int i=0;i<6;i++)drawBlock(r,82,124+i*54,202,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
-  label(r,"MY BLOCKS",82,470,1,C(105,115,128));
-  label(r,"ADD A BLOCK",82,494,1,C(76,151,255));
-  // Central scripting/costume/sound workspace.
-  rect(r,298,76,520,H-76,C(255,255,255));
-  rect(r,298,76,520,36,C(250,250,250));
-  rect(r,298,111,520,1,C(229,233,239));
-  for(int x=308;x<816;x+=24)for(int y=120;y<680;y+=24)rect(r,x,y,1,1,C(225,229,235));
+  rect(r,56,77,208,613,C(255,255,255));
+  rect(r,56,77,208,37,C(255,255,255));label(r,categories[cat],62,91,1,C(74,81,91));
+  rect(r,56,113,208,1,C(235,237,241));
+  for(int i=0;i<6;i++)drawBlock(r,61,116+i*45,122,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
+  // Small backpack/footer bar as seen at the base of the block palette.
+  rect(r,0,646,56,44,C(132,84,207));label(r,"BACKPACK",412,704,1,C(115,119,128));
+  // Central scripting/costume/sound workspace with the pale dotted grid.
+  rect(r,264,77,606,613,C(250,250,250));
+  for(int x=276;x<864;x+=100)for(int y=128;y<680;y+=100)roundRect(r,x,y,4,4,2,C(224,226,229));
   if(editorTab==0){
    if(editorBlockCount==0){
     roundRect(r,430,150,260,68,8,C(249,250,252));
-    roundOutline(r,430,150,260,68,8,C(225,229,235));
-    label(r,"DRAG BLOCKS HERE",466,176,1,C(145,153,165));
+    roundOutline(r,430,150,260,68,8,C(225,229,235));label(r,"DRAG BLOCKS HERE",466,176,1,C(145,153,165));
    }
    int visibleBlockStart=selectedEditorBlock>8?selectedEditorBlock-8:0;
    for(int row=0;row<9&&visibleBlockStart+row<editorBlockCount;row++){
@@ -562,36 +550,25 @@ int main(int argc,char**argv){
    label(r,"STOP",420,258,1,C(210,85,85));
    label(r,"CHOOSE A SOUND",326,316,1,C(76,151,255));
   }
-  // Stage and sprite pane, preserving Scratch's 4:3 stage ratio.
-  rect(r,818,76,462,H-76,C(245,246,248));
-  rect(r,818,76,462,36,C(250,250,250));
-  label(r,"STAGE",836,89,2,C(70,78,90));
-  label(r,"SMALL",1080,91,1,C(115,125,140));
-  label(r,"LARGE",1140,91,1,C(115,125,140));
-  label(r,"FULL SCREEN",1200,91,1,C(115,125,140));
-  rect(r,836,120,426,320,C(255,255,255));
-  rect(r,836,120,426,320,C(220,224,231),true);
-  if(spriteCount>0&&spriteVisible)drawCatSprite(r,1049+(int)(stageSpriteX*0.82),278-(int)(stageSpriteY*0.82),spriteSize>=150?2:1);
-  if(spriteCount>1)drawBallSprite(r,1150,322,17);
-  if(speechText[0]){roundRect(r,966,144,176,32,12,C(255,255,255));roundOutline(r,966,144,176,32,12,C(90,100,112));label(r,speechText,978,156,1,C(45,53,65));}
-  if(runtimeVariableVisible){roundRect(r,844,128,150,22,4,C(255,255,210));label(r,"VARIABLE",850,135,1,C(70,70,50));}
-  if(runtimeListVisible){roundRect(r,1098,128,150,22,4,C(235,250,235));label(r,"LIST",1105,135,1,C(55,80,55));}
-  roundRect(r,836,408,30,26,13,scriptRunning?C(65,180,95):C(75,190,105));
-  label(r,"FLAG",875,416,1,C(65,150,85));
-  roundRect(r,930,408,30,26,13,C(225,80,80));
-  label(r,"STOP",970,416,1,C(185,75,75));
-  if(scriptRunning)label(r,"RUNNING",1040,416,1,C(40,140,75));
-  // Sprite pane and properties.
-  rect(r,818,448,462,242,C(255,255,255));
-  rect(r,818,448,462,H-448,C(255,255,255));
-  rect(r,818,448,462,1,C(220,225,232));
-  label(r,"SPRITES",836,462,2,C(65,72,82));
-  label(r,"BACKDROPS",1080,462,1,C(100,110,125));
-  roundRect(r,836,492,190,68,6,zone==3&&sprite==0?C(235,245,255):C(250,250,252));
-  roundOutline(r,836,492,190,68,6,zone==3&&sprite==0?C(76,151,255):C(225,229,235));
-  roundRect(r,846,502,44,44,6,C(255,211,122));
-  label(r,"CAT",900,504,1,C(65,72,82));
-  label(r,"X 0  Y 0",900,526,1,C(130,137,148));
+  // Stage is 4:3, with sprite list and backdrop strip below/right.
+  rect(r,870,77,410,613,C(233,241,252));rect(r,870,77,1,613,C(218,225,234));
+  rect(r,870,77,410,300,C(255,255,255));rect(r,876,78,402,299,C(255,255,255));
+  if(spriteCount>0&&spriteVisible)drawCatSprite(r,1076+(int)(stageSpriteX*0.82),228-(int)(stageSpriteY*0.82),spriteSize>=150?2:1);
+  if(spriteCount>1)drawBallSprite(r,1150,270,17);
+  if(speechText[0]){roundRect(r,1005,133,150,28,12,C(255,255,255));roundOutline(r,1005,133,150,28,12,C(90,100,112));label(r,speechText,1017,143,1,C(45,53,65));}
+  if(runtimeVariableVisible){} if(runtimeListVisible){}
+  roundRect(r,882,50,17,17,9,scriptRunning?C(65,180,95):C(75,190,105));roundRect(r,908,50,17,17,9,C(225,105,110));
+  // Sprite properties row and thumbnail grid.
+  rect(r,870,378,348,91,C(255,255,255));rect(r,870,378,348,1,C(220,225,232));
+  label(r,"SPRITE",886,395,1,C(90,100,115));roundRect(r,918,388,102,28,14,C(255,255,255));roundOutline(r,918,388,102,28,14,C(230,232,237));label(r,"SPRITE1",927,398,1,C(70,78,90));
+  label(r,"X",1040,398,1,C(85,95,110));roundRect(r,1057,388,41,28,14,C(255,255,255));label(r,"0",1073,398,1,C(70,78,90));
+  label(r,"Y",1129,398,1,C(85,95,110));roundRect(r,1146,388,43,28,14,C(255,255,255));label(r,"0",1162,398,1,C(70,78,90));
+  label(r,"SHOW",886,439,1,C(110,120,135));label(r,"SIZE 100",1020,439,1,C(110,120,135));label(r,"DIRECTION 90",1110,439,1,C(110,120,135));
+  rect(r,870,469,348,221,C(232,241,252));
+  roundRect(r,883,477,61,54,7,zone==3&&sprite==0?C(151,107,210):C(255,255,255));
+  roundRect(r,888,482,51,42,5,C(245,245,245));drawCatSprite(r,913,502,0);label(r,"SPRITE1",891,518,1,C(65,72,82));
+  if(spriteCount>1){roundRect(r,952,477,61,54,7,C(255,255,255));drawBallSprite(r,982,497,11);label(r,"BALL",969,518,1,C(65,72,82));}
+  roundRect(r,1158,669,42,42,21,C(132,84,207));roundRect(r,1226,669,42,42,21,C(132,84,207));
   if(spriteCount>1){
    roundRect(r,1034,492,190,68,6,zone==3&&sprite==1?C(235,245,255):C(250,250,252));
    roundOutline(r,1034,492,190,68,6,zone==3&&sprite==1?C(76,151,255):C(225,229,235));
@@ -609,11 +586,11 @@ int main(int argc,char**argv){
   // Controller shortcuts are handled directly; the editor canvas stays clear
   // to match Scratch's full-height workspace.
   // focus indicator for active region
-  if(zone==0){rect(r,3,catY[cat]+4,60,48,C(76,151,255),true);}
-  if(zone==1){rect(r,78,120+block*54,210,48,C(40,90,150),true);}
-  if(zone==2){rect(r,300,78,516,32,C(76,151,255),true);}
+  if(zone==0){rect(r,2,catY[cat],51,46,C(76,151,255),true);}
+  if(zone==1){rect(r,58,114+block*45,128,43,C(40,90,150),true);}
+  if(zone==2){rect(r,266,79,600,30,C(132,84,207),true);}
   if(zone==4){rect(r,1159,4,114,38,C(255,255,255),true);}
-  if(zone==3){rect(r,832,488,396,78,C(76,151,255),true);}
+  if(zone==3){rect(r,879,474,75,62,C(76,151,255),true);}
   SDL_RenderPresent(r);paceFrame(frameStart,hasVsync);
  }
  logLine("UI_LOOP_EXITED");if(pad>=0)scePadClose(pad);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();logLine("CLEAN_EXIT");return 0;
