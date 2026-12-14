@@ -279,68 +279,95 @@ static void drawWorkspaceBlock(SDL_Renderer*r,int x,int y,int w,const char*title
  label(r,title,x+16,y+15,2,C(255,255,255));
 }
 
+static const char* blockInputValue(const EditorBlock& b,const char* key){
+ const char* p=strstr(b.inputs,key);if(!p)return nullptr;
+ p=strchr(p,':');if(!p)return nullptr;
+ p=strchr(p,'[');if(!p)return nullptr;
+ p=strchr(p,'[');if(!p)return nullptr;
+ p=strchr(p,',');if(!p)return nullptr;
+ p++;while(*p==' '||*p=='\t')p++;
+ return p;
+}
 static double blockNumber(const EditorBlock& b,const char* key,double fallback){
- // Scratch inputs are encoded as [1,[4,"10"]]. Skip both numeric type
- // markers and parse the actual shadow value, not the first array integer.
- const char* p=strstr(b.inputs,key);if(!p)return fallback;
- p=strchr(p,':');if(!p)return fallback;
- p=strchr(p,'[');if(!p)return fallback;
- p=strchr(p,'[');if(!p)return fallback;
- p=strchr(p,',');if(!p)return fallback;
- p++;
- while(*p==' '||*p=='\\t')p++;
+ const char* p=blockInputValue(b,key);if(!p)return fallback;
  if(*p=='"')p++;
  char* end=nullptr;double v=strtod(p,&end);
  return end==p?fallback:v;
 }
+static void blockString(const EditorBlock& b,const char* key,char* out,size_t capacity,const char* fallback){
+ if(!capacity)return;
+ const char* p=blockInputValue(b,key);
+ if(!p){snprintf(out,capacity,"%s",fallback);return;}
+ while(*p==' '||*p=='\t')p++;
+ if(*p=='"')p++;
+ size_t n=0;
+ while(p[n]&&p[n]!='"'&&n+1<capacity){
+  if(p[n]=='\\'&&p[n+1]){n++;out[n-1]=p[n];n++;continue;}
+  out[n]=p[n];n++;
+ }
+ out[n]=0;
+}
 static void runScript(){
  scriptRunning=true;scriptCursor=0;stageSpriteX=0;stageSpriteY=0;spriteVisible=true;spriteSize=100;speechText[0]=0;
  sequenceLoopActive=false;sequenceLoopForever=false;sequenceLoopStart=0;sequenceLoopRemaining=0;
+ runtimeVariable=0.0;runtimeListCount=0;runtimeVariableVisible=true;runtimeListVisible=true;
  nextScriptStep=SDL_GetTicks();logLine("SCRIPT_STARTED_GREEN_FLAG");
 }
-static void stopScript(){scriptRunning=false;logLine("SCRIPT_STOPPED");}
-static void executeNextBlock(){
- if(!scriptRunning)return;
- if(scriptCursor>=editorBlockCount){
-  if(sequenceLoopActive&&sequenceLoopStart<editorBlockCount&&(sequenceLoopForever||sequenceLoopRemaining>0)){
-   if(!sequenceLoopForever)sequenceLoopRemaining--;
-   scriptCursor=sequenceLoopStart;
-  }else{sequenceLoopActive=false;stopScript();return;}
+static void stopScript(){scriptRunning=false;sequenceLoopActive=false;logLine("SCRIPT_STOPPED");}
+static bool advanceSequence(){
+ if(scriptCursor<editorBlockCount)return true;
+ if(sequenceLoopActive&&sequenceLoopStart<editorBlockCount&&(sequenceLoopForever||sequenceLoopRemaining>0)){
+  if(!sequenceLoopForever)sequenceLoopRemaining--;
+  scriptCursor=sequenceLoopStart;return true;
  }
+ stopScript();return false;
+}
+static void executeNextBlock(){
+ if(!scriptRunning||!advanceSequence())return;
  const EditorBlock& b=editorBlocks[scriptCursor++];
  const char* op=b.opcode;
- if(strncmp(op,"event_when",10)==0||strcmp(op,"event_broadcast")==0||strcmp(op,"event_broadcastandwait")==0)return;
- if(strcmp(op,"motion_movesteps")==0)stageSpriteX+=(int)blockNumber(b,"STEPS",10);
+ // Green-flag and other event hats are entry markers in this single-script
+ // runtime. They do not consume a frame or prevent following blocks running.
+ if(strncmp(op,"event_when",10)==0||strcmp(op,"event_broadcast")==0||strcmp(op,"event_broadcastandwait")==0){}
+ else if(strcmp(op,"motion_movesteps")==0)stageSpriteX+=(int)blockNumber(b,"STEPS",10);
  else if(strcmp(op,"motion_changexby")==0)stageSpriteX+=(int)blockNumber(b,"DX",10);
  else if(strcmp(op,"motion_changeyby")==0)stageSpriteY+=(int)blockNumber(b,"DY",10);
+ else if(strcmp(op,"motion_turnright")==0||strcmp(op,"motion_turnleft")==0){}
  else if(strcmp(op,"motion_goto")==0){stageSpriteX=0;stageSpriteY=0;}
- else if(strcmp(op,"looks_say")==0||strcmp(op,"looks_think")==0){
-  const char* p=strstr(b.inputs,"MESSAGE");if(p&&(p=strchr(p,':'))){p=strchr(p,'"');if(p){p++;const char* e=strchr(p,'"');size_t n=e?(size_t)(e-p):0;if(n>=sizeof(speechText))n=sizeof(speechText)-1;memcpy(speechText,p,n);speechText[n]=0;}}
- }else if(strcmp(op,"looks_show")==0)spriteVisible=true;
+ else if(strcmp(op,"looks_say")==0||strcmp(op,"looks_think")==0)blockString(b,"MESSAGE",speechText,sizeof(speechText),"");
+ else if(strcmp(op,"looks_show")==0)spriteVisible=true;
  else if(strcmp(op,"looks_hide")==0)spriteVisible=false;
+ else if(strcmp(op,"looks_nextcostume")==0){}
  else if(strcmp(op,"looks_changesizeby")==0){spriteSize+=(int)blockNumber(b,"CHANGE",10);if(spriteSize<10)spriteSize=10;if(spriteSize>200)spriteSize=200;}
- else if(strcmp(op,"control_wait")==0){uint32_t delay=(uint32_t)(blockNumber(b,"DURATION",1)*1000.0);if(delay>10000)delay=10000;nextScriptStep=SDL_GetTicks()+delay;return;}
- else if(strcmp(op,"control_repeat")==0){
+ else if(strcmp(op,"control_wait")==0){
+  double ms=blockNumber(b,"DURATION",1)*1000.0;if(ms<0)ms=0;if(ms>10000)ms=10000;
+  nextScriptStep=SDL_GetTicks()+(uint32_t)ms;return;
+ }else if(strcmp(op,"control_repeat")==0){
   int times=(int)blockNumber(b,"TIMES",10);if(times<0)times=0;if(times>1000)times=1000;
   sequenceLoopActive=times>1;sequenceLoopForever=false;sequenceLoopStart=scriptCursor;sequenceLoopRemaining=times>0?times-1:0;
  }else if(strcmp(op,"control_forever")==0){
   sequenceLoopActive=true;sequenceLoopForever=true;sequenceLoopStart=scriptCursor;sequenceLoopRemaining=0;
  }else if(strcmp(op,"control_stop")==0){stopScript();return;}
- else if(strcmp(op,"data_setvariableto")==0){runtimeVariable=blockNumber(b,"VALUE",0.0);}
- else if(strcmp(op,"data_changevariableby")==0){runtimeVariable+=blockNumber(b,"VALUE",1.0);}
- else if(strcmp(op,"data_showvariable")==0){runtimeVariableVisible=true;}
- else if(strcmp(op,"data_hidevariable")==0){runtimeVariableVisible=false;}
+ else if(strcmp(op,"data_setvariableto")==0)runtimeVariable=blockNumber(b,"VALUE",0.0);
+ else if(strcmp(op,"data_changevariableby")==0)runtimeVariable+=blockNumber(b,"VALUE",1.0);
+ else if(strcmp(op,"data_showvariable")==0)runtimeVariableVisible=true;
+ else if(strcmp(op,"data_hidevariable")==0)runtimeVariableVisible=false;
  else if(strcmp(op,"data_addtolist")==0){if(runtimeListCount<64)runtimeList[runtimeListCount++]=blockNumber(b,"ITEM",1.0);}
  else if(strcmp(op,"data_deleteoflist")==0){
   int index=(int)blockNumber(b,"INDEX",1.0)-1;
   if(index>=0&&index<runtimeListCount){for(int i=index;i<runtimeListCount-1;i++)runtimeList[i]=runtimeList[i+1];runtimeListCount--;}
+ }else if(strcmp(op,"operator_add")==0)runtimeVariable=blockNumber(b,"NUM1",1)+blockNumber(b,"NUM2",2);
+ else if(strcmp(op,"operator_subtract")==0)runtimeVariable=blockNumber(b,"NUM1",2)-blockNumber(b,"NUM2",1);
+ else if(strcmp(op,"operator_multiply")==0)runtimeVariable=blockNumber(b,"NUM1",2)*blockNumber(b,"NUM2",3);
+ else if(strcmp(op,"operator_divide")==0){double divisor=blockNumber(b,"NUM2",2);if(divisor!=0)runtimeVariable=blockNumber(b,"NUM1",6)/divisor;}
+ else if(strcmp(op,"operator_random")==0){
+  int lo=(int)blockNumber(b,"FROM",1),hi=(int)blockNumber(b,"TO",10);if(lo>hi){int t=lo;lo=hi;hi=t;}if(hi-lo>100000)hi=lo+100000;
+  runtimeVariable=lo+(rand()%(hi-lo+1));
+ }else if(strcmp(op,"operator_join")==0){
+  char left[48],right[48];blockString(b,"STRING1",left,sizeof(left),"Hello ");blockString(b,"STRING2",right,sizeof(right),"world");
+  snprintf(speechText,sizeof(speechText),"%s%s",left,right);
  }
- if(scriptCursor>=editorBlockCount){
-  if(sequenceLoopActive&&sequenceLoopStart<editorBlockCount&&(sequenceLoopForever||sequenceLoopRemaining>0)){
-   if(!sequenceLoopForever)sequenceLoopRemaining--;
-   scriptCursor=sequenceLoopStart;
-  }else{sequenceLoopActive=false;stopScript();return;}
- }
+ if(!advanceSequence())return;
  nextScriptStep=SDL_GetTicks()+120;
 }
 static void drawCatSprite(SDL_Renderer*r,int cx,int cy,int scale){
