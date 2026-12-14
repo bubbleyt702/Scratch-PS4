@@ -187,6 +187,13 @@ static uint32_t nextScriptStep=0;
 static bool sequenceLoopActive=false, sequenceLoopForever=false;
 static int sequenceLoopStart=0, sequenceLoopRemaining=0;
 static char speechText[96]="";
+// Bounded, allocation-free runtime storage for the default Scratch data objects.
+static double runtimeVariable=0.0;
+static bool runtimeVariableVisible=true;
+static double runtimeList[64]{};
+static int runtimeListCount=0;
+static bool runtimeListVisible=true;
+
 static EditorBlock undoHistory[16][MAX_EDITOR_BLOCKS], redoHistory[16][MAX_EDITOR_BLOCKS];
 static int undoCounts[16], redoCounts[16], undoSize=0, redoSize=0;
 static const char* blockOpcodes[8][6]={
@@ -306,6 +313,15 @@ static void executeNextBlock(){
  }else if(strcmp(op,"control_forever")==0){
   sequenceLoopActive=true;sequenceLoopForever=true;sequenceLoopStart=scriptCursor;sequenceLoopRemaining=0;
  }else if(strcmp(op,"control_stop")==0){stopScript();return;}
+ else if(strcmp(op,"data_setvariableto")==0){runtimeVariable=blockNumber(b,"VALUE",0.0);}
+ else if(strcmp(op,"data_changevariableby")==0){runtimeVariable+=blockNumber(b,"VALUE",1.0);}
+ else if(strcmp(op,"data_showvariable")==0){runtimeVariableVisible=true;}
+ else if(strcmp(op,"data_hidevariable")==0){runtimeVariableVisible=false;}
+ else if(strcmp(op,"data_addtolist")==0){if(runtimeListCount<64)runtimeList[runtimeListCount++]=blockNumber(b,"ITEM",1.0);}
+ else if(strcmp(op,"data_deleteoflist")==0){
+  int index=(int)blockNumber(b,"INDEX",1.0)-1;
+  if(index>=0&&index<runtimeListCount){for(int i=index;i<runtimeListCount-1;i++)runtimeList[i]=runtimeList[i+1];runtimeListCount--;}
+ }
  if(scriptCursor>=editorBlockCount){
   if(sequenceLoopActive&&sequenceLoopStart<editorBlockCount&&(sequenceLoopForever||sequenceLoopRemaining>0)){
    if(!sequenceLoopForever)sequenceLoopRemaining--;
@@ -440,6 +456,8 @@ int main(int argc,char**argv){
   if(spriteCount>0&&spriteVisible)drawCatSprite(r,1088+(int)(stageSpriteX*0.70),232-(int)(stageSpriteY*0.70),spriteSize>=150?2:1);
   if(spriteCount>1)drawBallSprite(r,1170,278,17);
   if(speechText[0]){rect(r,1000,132,176,32,C(255,255,255));rect(r,1000,132,176,32,C(70,80,95),true);label(r,speechText,1008,144,1,C(45,53,65));}
+  if(runtimeVariableVisible){char monitor[64];snprintf(monitor,sizeof(monitor),"MY VARIABLE %.2f",runtimeVariable);rect(r,928,112,170,24,C(255,255,210));rect(r,928,112,170,24,C(170,165,95),true);label(r,monitor,934,120,1,C(55,55,40));}
+  if(runtimeListVisible){char monitor[48];snprintf(monitor,sizeof(monitor),"MY LIST %d ITEMS",runtimeListCount);rect(r,1104,112,148,24,C(235,250,235));rect(r,1104,112,148,24,C(110,165,115),true);label(r,monitor,1110,120,1,C(45,70,45));}
   roundRect(r,920,324,92,28,14,scriptRunning?C(55,165,85):C(75,190,105));label(r,"GREEN FLAG",928,334,1,C(255,255,255));
   roundRect(r,1018,324,72,28,14,C(225,80,80));label(r,"STOP",1034,334,1,C(255,255,255));
   if(scriptRunning)label(r,"RUNNING",1102,334,1,C(40,140,75));
