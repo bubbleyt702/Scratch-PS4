@@ -193,6 +193,8 @@ static bool runtimeVariableVisible=true;
 static double runtimeList[64]{};
 static int runtimeListCount=0;
 static bool runtimeListVisible=true;
+static bool editorDirty=false;
+static uint32_t lastAutosaveTick=0;
 
 static EditorBlock undoHistory[16][MAX_EDITOR_BLOCKS], redoHistory[16][MAX_EDITOR_BLOCKS];
 static int undoCounts[16], redoCounts[16], undoSize=0, redoSize=0;
@@ -224,23 +226,30 @@ static void rebuildBlockLinks(){for(int i=0;i<editorBlockCount;i++){editorBlocks
 static void loadEditorBlocks(int projectIndex){
  int loaded=scratchProjectLoadEditorBlocks(projectIndex,editorBlocks,MAX_EDITOR_BLOCKS);
  editorBlockCount=loaded<0?0:loaded;
+ editorDirty=false;
  selectedEditorBlock=editorBlockCount?0:-1;
  rebuildBlockLinks();
  undoSize=redoSize=0;
 }
 static void addEditorBlock(int category,int index){
- if(editorBlockCount>=MAX_EDITOR_BLOCKS)return;saveUndo();EditorBlock &b=editorBlocks[editorBlockCount];memset(&b,0,sizeof(b));
- snprintf(b.opcode,sizeof(b.opcode),"%s",blockOpcodes[category][index]);snprintf(b.title,sizeof(b.title),"%s",blocks[category][index]);snprintf(b.inputs,sizeof(b.inputs),"%s",blockInputs[category][index]);b.category=category;
- editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();
+ if(editorBlockCount>=MAX_EDITOR_BLOCKS||category<0||category>7||index<0||index>5)return;
+ saveUndo();
+ int insertAt=(selectedEditorBlock>=0&&selectedEditorBlock<editorBlockCount)?selectedEditorBlock+1:editorBlockCount;
+ for(int i=editorBlockCount;i>insertAt;i--)editorBlocks[i]=editorBlocks[i-1];
+ EditorBlock &b=editorBlocks[insertAt];memset(&b,0,sizeof(b));
+ snprintf(b.opcode,sizeof(b.opcode),"%s",blockOpcodes[category][index]);
+ snprintf(b.title,sizeof(b.title),"%s",blocks[category][index]);
+ snprintf(b.inputs,sizeof(b.inputs),"%s",blockInputs[category][index]);b.category=category;
+ editorBlockCount++;selectedEditorBlock=insertAt;editorDirty=true;rebuildBlockLinks();
 }
 static void moveEditorBlockDown(){
  if(selectedEditorBlock<0||selectedEditorBlock>=editorBlockCount-1)return;
- saveUndo();EditorBlock tmp=editorBlocks[selectedEditorBlock];editorBlocks[selectedEditorBlock]=editorBlocks[selectedEditorBlock+1];editorBlocks[selectedEditorBlock+1]=tmp;selectedEditorBlock++;rebuildBlockLinks();
+ saveUndo();EditorBlock tmp=editorBlocks[selectedEditorBlock];editorBlocks[selectedEditorBlock]=editorBlocks[selectedEditorBlock+1];editorBlocks[selectedEditorBlock+1]=tmp;selectedEditorBlock++;editorDirty=true;rebuildBlockLinks();
 }
-static void duplicateEditorBlock(){if(editorBlockCount>=MAX_EDITOR_BLOCKS||editorBlockCount==0)return;saveUndo();int src=selectedEditorBlock;if(src<0||src>=editorBlockCount)src=editorBlockCount-1;editorBlocks[editorBlockCount]=editorBlocks[src];editorBlockCount++;selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
-static void deleteEditorBlock(){if(editorBlockCount==0)return;saveUndo();if(selectedEditorBlock<0||selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;for(int i=selectedEditorBlock;i<editorBlockCount-1;i++)editorBlocks[i]=editorBlocks[i+1];editorBlockCount--;if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
-static void undoEditor(){if(!undoSize)return;if(redoSize<16){memcpy(redoHistory[redoSize],editorBlocks,sizeof(editorBlocks));redoCounts[redoSize++]=editorBlockCount;}undoSize--;memcpy(editorBlocks,undoHistory[undoSize],sizeof(editorBlocks));editorBlockCount=undoCounts[undoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
-static void redoEditor(){if(!redoSize)return;if(undoSize<16){memcpy(undoHistory[undoSize],editorBlocks,sizeof(editorBlocks));undoCounts[undoSize++]=editorBlockCount;}redoSize--;memcpy(editorBlocks,redoHistory[redoSize],sizeof(editorBlocks));editorBlockCount=redoCounts[redoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;rebuildBlockLinks();}
+static void duplicateEditorBlock(){if(editorBlockCount>=MAX_EDITOR_BLOCKS||editorBlockCount==0)return;saveUndo();int src=selectedEditorBlock;if(src<0||src>=editorBlockCount)src=editorBlockCount-1;editorBlocks[editorBlockCount]=editorBlocks[src];editorBlockCount++;selectedEditorBlock=editorBlockCount-1;editorDirty=true;rebuildBlockLinks();}
+static void deleteEditorBlock(){if(editorBlockCount==0)return;saveUndo();if(selectedEditorBlock<0||selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;for(int i=selectedEditorBlock;i<editorBlockCount-1;i++)editorBlocks[i]=editorBlocks[i+1];editorBlockCount--;if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;editorDirty=true;rebuildBlockLinks();}
+static void undoEditor(){if(!undoSize)return;if(redoSize<16){memcpy(redoHistory[redoSize],editorBlocks,sizeof(editorBlocks));redoCounts[redoSize++]=editorBlockCount;}undoSize--;memcpy(editorBlocks,undoHistory[undoSize],sizeof(editorBlocks));editorBlockCount=undoCounts[undoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;editorDirty=true;rebuildBlockLinks();}
+static void redoEditor(){if(!redoSize)return;if(undoSize<16){memcpy(undoHistory[undoSize],editorBlocks,sizeof(editorBlocks));undoCounts[undoSize++]=editorBlockCount;}redoSize--;memcpy(editorBlocks,redoHistory[redoSize],sizeof(editorBlocks));editorBlockCount=redoCounts[redoSize];if(selectedEditorBlock>=editorBlockCount)selectedEditorBlock=editorBlockCount-1;editorDirty=true;rebuildBlockLinks();}
 static bool saveEditorBlocks(int projectIndex){
  char json[131072];size_t used=0;json[0]=0;
  for(int i=0;i<editorBlockCount;i++){
@@ -252,7 +261,8 @@ static bool saveEditorBlocks(int projectIndex){
   if(n<0||(size_t)n>=sizeof(json)-used)return false;used+=(size_t)n;
  }
  if(!scratchProjectSaveBlocks(projectIndex,json))return false;
- return scratchProjectSaveEditorBlocks(projectIndex,editorBlocks,editorBlockCount);
+ if(!scratchProjectSaveEditorBlocks(projectIndex,editorBlocks,editorBlockCount))return false;
+ editorDirty=false;lastAutosaveTick=SDL_GetTicks();return true;
 }
 static void drawWorkspaceBlock(SDL_Renderer*r,int x,int y,int w,const char*title,SDL_Color color,bool selected){
  // Scratch script blocks use the same rounded visual language as the palette.
@@ -376,7 +386,7 @@ int main(int argc,char**argv){
  char displayInfo[192];snprintf(displayInfo,sizeof(displayInfo),"DISPLAY OUTPUT=%dx%d LOGICAL=%dx%d VIEWPORT=%d,%d,%d,%d",outputW,outputH,logicalW,logicalH,viewport.x,viewport.y,viewport.w,viewport.h);logLine(displayInfo);
  char driverCount[64];snprintf(driverCount,sizeof(driverCount),"RENDER DRIVERS: %d",SDL_GetNumRenderDrivers());logLine(driverCount);
  fpsWindowStart=SDL_GetPerformanceCounter();
- int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=false;int browserFocus=0,projectIndex=-1;scratchProjectsRefresh();if(scratchProjectsCount()==0){if(scratchProjectCreate())logLine("STARTUP_PROJECT_CREATED");else logLine("STARTUP_PROJECT_CREATE_FAILED");scratchProjectsRefresh();}if(scratchProjectsCount()>0){projectIndex=0;loadEditorBlocks(projectIndex);logLine("STARTUP_EDITOR_READY");}else{logLine("STARTUP_EDITOR_READY_WITHOUT_PROJECT");}uint32_t prev=0;OrbisPadData pd{};
+ int zone=0,cat=0,block=0,sprite=0,tab=0;int spriteCount=1;bool running=true;bool browser=false;int browserFocus=0,projectIndex=-1;scratchProjectsRefresh();if(scratchProjectsCount()==0){if(scratchProjectCreate())logLine("STARTUP_PROJECT_CREATED");else logLine("STARTUP_PROJECT_CREATE_FAILED");scratchProjectsRefresh();}if(scratchProjectsCount()>0){projectIndex=0;loadEditorBlocks(projectIndex);logLine("STARTUP_EDITOR_READY");}else{logLine("STARTUP_EDITOR_READY_WITHOUT_PROJECT");}uint32_t prev=0;OrbisPadData pd{};lastAutosaveTick=SDL_GetTicks();
  while(running){
   const uint64_t frameStart=SDL_GetPerformanceCounter();
   SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){
@@ -409,6 +419,11 @@ int main(int argc,char**argv){
    prev=b;
   }
   if(scriptRunning&&SDL_GetTicks()>=nextScriptStep)executeNextBlock();
+  // Autosave edited block graphs after a short idle window and at least every 5 seconds.
+  if(!browser&&editorDirty&&projectIndex>=0&&SDL_GetTicks()-lastAutosaveTick>=5000){
+   if(saveEditorBlocks(projectIndex))logLine("AUTOSAVE_OK");else logLine("AUTOSAVE_FAILED");
+   lastAutosaveTick=SDL_GetTicks();
+  }
   if(browser){
    if(SDL_SetRenderDrawColor(r,242,245,250,255)!=0||SDL_RenderClear(r)!=0){logLine("BROWSER_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
    resetFrameDrawState(r);
@@ -440,7 +455,8 @@ int main(int argc,char**argv){
   // Block palette: clean white panel with a subtle divider.
   rect(r,132,54,250,666,C(250,251,253));rect(r,132,54,250,34,C(255,255,255));label(r,categories[cat],148,66,2,categoryColors[cat]);
   for(int i=0;i<6;i++)drawBlock(r,146,108+i*48,220,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
-  label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X ADDS SELECTED BLOCK",148,448,1,C(130,139,151));
+  label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X INSERTS AFTER SELECTED",148,448,1,C(130,139,151));
+  label(r,"AUTOSAVE ENABLED",148,470,1,C(80,150,105));
   // scripts workspace
   rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,38,C(255,255,255));rect(r,382,91,520,1,C(229,233,240));roundRect(r,394,59,78,29,6,C(232,242,255));label(r,"CODE",410,68,2,C(76,151,255));label(r,"COSTUMES",488,69,1,C(105,115,130));label(r,"SOUNDS",580,69,1,C(105,115,130));
   for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)rect(r,x,y,2,2,C(226,230,235));
