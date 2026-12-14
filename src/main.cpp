@@ -399,7 +399,7 @@ int main(int argc,char**argv){
     case SDLK_2:editorTab=1;zone=2;break;
     case SDLK_3:editorTab=2;zone=2;break;
     case SDLK_LEFTBRACKET:if(palettePanelWidth>210)palettePanelWidth-=10;break;
-    case SDLK_RIGHTBRACKET:if(palettePanelWidth<300)palettePanelWidth+=10;break;
+    case SDLK_RIGHTBRACKET:if(palettePanelWidth<250)palettePanelWidth+=10;break;
     case SDLK_LEFT:if(browser)browserFocus=0;else zone=(zone+4)%5;break;
     case SDLK_RIGHT:if(browser)browserFocus=1;else zone=(zone+1)%5;break;
     case SDLK_UP:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+editorBlockCount-1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);break;
@@ -463,8 +463,8 @@ int main(int argc,char**argv){
   rect(r,130,54,2,666,C(232,236,242));
   for(int i=0;i<8;i++)drawCat(r,7,64+i*54,zone==0&&cat==i,i);
   // Block palette: clean white panel with a subtle divider.
-  rect(r,132,54,250,666,C(250,251,253));rect(r,132,54,250,34,C(255,255,255));label(r,categories[cat],148,66,2,categoryColors[cat]);
-  for(int i=0;i<6;i++)drawBlock(r,146,108+i*48,220,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
+  rect(r,132,54,palettePanelWidth,666,C(250,251,253));rect(r,132,54,palettePanelWidth,34,C(255,255,255));label(r,categories[cat],148,66,2,categoryColors[cat]);
+  for(int i=0;i<6;i++)drawBlock(r,146,108+i*48,palettePanelWidth-30,blocks[cat][i],categoryColors[cat],zone==1&&block==i);
   label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X INSERTS AFTER SELECTED",148,448,1,C(130,139,151));
   label(r,"AUTOSAVE ENABLED",148,470,1,C(80,150,105));
   // scripts workspace
