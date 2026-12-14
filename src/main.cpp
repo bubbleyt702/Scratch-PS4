@@ -195,6 +195,9 @@ static int runtimeListCount=0;
 static bool runtimeListVisible=true;
 static bool editorDirty=false;
 static uint32_t lastAutosaveTick=0;
+static int editorTab=0; // 0=Code, 1=Costumes, 2=Sounds
+static int palettePanelWidth=250;
+static int stagePanelWidth=378;
 
 static EditorBlock undoHistory[16][MAX_EDITOR_BLOCKS], redoHistory[16][MAX_EDITOR_BLOCKS];
 static int undoCounts[16], redoCounts[16], undoSize=0, redoSize=0;
@@ -392,6 +395,11 @@ int main(int argc,char**argv){
   SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=false;if(e.type==SDL_KEYDOWN){
    switch(e.key.keysym.sym){
     case SDLK_ESCAPE:running=false;break;
+    case SDLK_1:editorTab=0;zone=2;break;
+    case SDLK_2:editorTab=1;zone=2;break;
+    case SDLK_3:editorTab=2;zone=2;break;
+    case SDLK_LEFTBRACKET:if(palettePanelWidth>210)palettePanelWidth-=10;break;
+    case SDLK_RIGHTBRACKET:if(palettePanelWidth<300)palettePanelWidth+=10;break;
     case SDLK_LEFT:if(browser)browserFocus=0;else zone=(zone+4)%5;break;
     case SDLK_RIGHT:if(browser)browserFocus=1;else zone=(zone+1)%5;break;
     case SDLK_UP:if(browser){int n=scratchProjectsCount();if(browserFocus==0&&n)projectIndex=(projectIndex+n-1)%n;}else if(zone==0)cat=(cat+7)%8;else if(zone==1)block=(block+5)%6;else if(zone==2&&editorBlockCount)selectedEditorBlock=(selectedEditorBlock+editorBlockCount-1)%editorBlockCount;else if(zone==3)sprite=(sprite+1)%(spriteCount+1);break;
@@ -414,6 +422,8 @@ int main(int argc,char**argv){
    if(pressed&ORBIS_PAD_BUTTON_SQUARE){if(!browser&&zone==2)deleteEditorBlock();else if(!browser&&zone==4)runScript();}
    if(pressed&ORBIS_PAD_BUTTON_L1){if(!browser)undoEditor();}
    if(pressed&ORBIS_PAD_BUTTON_R1){if(!browser)redoEditor();}
+   if(pressed&ORBIS_PAD_BUTTON_L2){if(!browser)editorTab=(editorTab+2)%3;}
+   if(pressed&ORBIS_PAD_BUTTON_R2){if(!browser)editorTab=(editorTab+1)%3;}
    if(pressed&ORBIS_PAD_BUTTON_CIRCLE){if(!browser){browser=true;scratchProjectsRefresh();}logLine("CIRCLE_BACK");}
    if(pressed&ORBIS_PAD_BUTTON_OPTIONS){logLine("OPTIONS_EXIT");running=false;}
    prev=b;
@@ -458,12 +468,31 @@ int main(int argc,char**argv){
   label(r,"BLOCKS ON THE LEFT",148,426,1,C(100,110,125));label(r,"X INSERTS AFTER SELECTED",148,448,1,C(130,139,151));
   label(r,"AUTOSAVE ENABLED",148,470,1,C(80,150,105));
   // scripts workspace
-  rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,38,C(255,255,255));rect(r,382,91,520,1,C(229,233,240));roundRect(r,394,59,78,29,6,C(232,242,255));label(r,"CODE",410,68,2,C(76,151,255));label(r,"COSTUMES",488,69,1,C(105,115,130));label(r,"SOUNDS",580,69,1,C(105,115,130));
+  rect(r,382,54,520,666,C(255,255,255));rect(r,382,54,520,38,C(255,255,255));rect(r,382,91,520,1,C(229,233,240));
+  const int tabX[3]={394,486,584};const int tabW[3]={78,88,78};const char* tabNames[3]={"CODE","COSTUMES","SOUNDS"};
+  for(int ti=0;ti<3;ti++){if(editorTab==ti)roundRect(r,tabX[ti],59,tabW[ti],29,6,C(232,242,255));label(r,tabNames[ti],tabX[ti]+(ti==1?7:16),68,ti==editorTab?2:1,editorTab==ti?C(76,151,255):C(105,115,130));}
   for(int x=402;x<900;x+=32)for(int y=104;y<700;y+=32)rect(r,x,y,2,2,C(226,230,235));
-  if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A COLOURED BLOCK ON THE LEFT",448,192,1,C(100,112,130));}
-  int visibleBlockStart=selectedEditorBlock>8?selectedEditorBlock-8:0;
-  for(int row=0;row<9&&visibleBlockStart+row<editorBlockCount;row++){int i=visibleBlockStart+row;drawWorkspaceBlock(r,424,122+row*60,420,editorBlocks[i].title,categoryColors[editorBlocks[i].category],i==selectedEditorBlock&&zone==2);}
-  label(r,"BLOCKS:",400,678,1,C(115,125,140));char blockCountText[24];snprintf(blockCountText,sizeof(blockCountText),"%d / %d",editorBlockCount,MAX_EDITOR_BLOCKS);label(r,blockCountText,458,678,1,C(115,125,140));
+  if(editorTab==0){
+   if(editorBlockCount==0){rect(r,424,140,420,92,C(247,249,252));rect(r,424,140,420,92,C(215,221,230),true);label(r,"SCRIPT WORKSPACE",448,163,2,C(75,83,96));label(r,"SELECT A COLOURED BLOCK ON THE LEFT",448,192,1,C(100,112,130));}
+   int visibleBlockStart=selectedEditorBlock>8?selectedEditorBlock-8:0;
+   for(int row=0;row<9&&visibleBlockStart+row<editorBlockCount;row++){int i=visibleBlockStart+row;drawWorkspaceBlock(r,424,122+row*60,420,editorBlocks[i].title,categoryColors[editorBlocks[i].category],i==selectedEditorBlock&&zone==2);}
+   label(r,"BLOCKS:",400,678,1,C(115,125,140));char blockCountText[24];snprintf(blockCountText,sizeof(blockCountText),"%d / %d",editorBlockCount,MAX_EDITOR_BLOCKS);label(r,blockCountText,458,678,1,C(115,125,140));
+  }else if(editorTab==1){
+   label(r,"COSTUME EDITOR",414,116,2,C(65,75,90));
+   rect(r,414,150,456,390,C(248,250,253));rect(r,414,150,456,390,C(220,226,235),true);
+   label(r,"COSTUME PREVIEW",438,174,1,C(120,130,145));
+   if(sprite==0)drawCatSprite(r,642,340,2);else drawBallSprite(r,642,340,42);
+   rect(r,414,554,456,76,C(255,255,255));rect(r,414,554,456,76,C(220,226,235),true);
+   label(r,"DEFAULT COSTUME",434,570,2,C(65,75,90));label(r,"SPRITE ARTWORK EDITING - NEXT STEP",434,602,1,C(130,140,155));
+   label(r,"DPAD: SELECT SPRITE    1/2/3: SWITCH TAB",414,650,1,C(100,112,130));
+  }else{
+   label(r,"SOUND LIBRARY",414,116,2,C(65,75,90));
+   rect(r,414,150,456,74,C(255,255,255));rect(r,414,150,456,74,C(220,226,235),true);
+   label(r,"NO IMPORTED SOUNDS",434,174,2,C(85,95,110));label(r,"PROJECT SOUND ASSETS WILL APPEAR HERE",434,198,1,C(130,140,155));
+   rect(r,414,244,456,54,C(235,242,250));label(r,"PLAY",438,264,2,C(76,151,255));label(r,"STOP",532,264,2,C(210,85,85));
+   label(r,"SOUND IMPORT AND PLAYBACK CONTROLS",414,330,1,C(100,112,130));
+   label(r,"NO SOUND FILES IN THIS PROJECT",414,366,1,C(130,140,155));
+  }
   // stage and sprite area
   rect(r,902,54,378,666,C(247,248,250));rect(r,902,54,378,34,C(255,255,255));label(r,"STAGE",920,66,2,C(65,72,82));label(r,"X 480  Y 360",1150,69,1,C(130,137,148));
   rect(r,920,104,342,257,C(255,255,255));rect(r,920,104,342,257,C(218,224,232),true);
@@ -481,7 +510,7 @@ int main(int argc,char**argv){
   rect(r,920,410,342,70,C(255,255,255));rect(r,920,410,342,70,zone==3&&sprite==0?C(76,151,255):C(220,225,232),true);rect(r,936,419,48,48,C(255,211,122));label(r,"CAT",1002,427,2,C(65,72,82));label(r,"X 0  Y 0  SIZE 100",1002,450,1,C(130,137,148));
   if(spriteCount>1){rect(r,920,486,342,70,C(255,255,255));rect(r,920,486,342,70,zone==3&&sprite==1?C(76,151,255):C(220,225,232),true);rect(r,936,495,48,48,C(111,207,137));label(r,"BALL",1002,503,2,C(65,72,82));label(r,"X 80  Y -40  SIZE 100",1002,526,1,C(130,137,148));}
   int addY=spriteCount>1?562:486;rect(r,920,addY,342,54,C(255,255,255));rect(r,920,addY,342,54,zone==3&&sprite==spriteCount?C(76,151,255):C(220,225,232),true);label(r,"+ ADD SPRITE",1002,addY+20,2,C(76,151,255));
-  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD SELECT   X ADD / MOVE DOWN   SQUARE RUN   TRIANGLE STOP   L1/R1 UNDO/REDO",18,701,1,C(225,231,239));label(r,"O BACK   SAVE TO PROJECT",900,701,1,C(145,157,174));
+  rect(r,0,690,W,30,C(36,42,54));label(r,"DPAD SELECT   X ADD   SQUARE RUN   TRIANGLE STOP   L1/R1 UNDO/REDO   [ ] PALETTE WIDTH",18,701,1,C(225,231,239));label(r,"O BACK   SAVE TO PROJECT",900,701,1,C(145,157,174));
   // focus indicator for active region
   if(zone==0){rect(r,4,64,124,8,C(255,255,255),true);}
   if(zone==1){rect(r,138,100+block*48,236,40,C(40,90,150),true);}
