@@ -87,6 +87,9 @@ A successful CI build confirms compilation and packaging only. It does **not** c
 - [x] Controller input and editor navigation foundation
 - [x] Initial block palette and editing operations
 - [x] GPU-accelerated rendering path
+- [x] Code, Costumes and Sounds workspace tabs
+- [x] Adjustable block-palette width
+- [ ] Full resizable three-panel layout and drag handles
 - [ ] Modern Scratch-style editor layout
 - [ ] Smooth, antialiased Scratch-inspired typography
 - [ ] Refined block shapes, edges and UI scaling
