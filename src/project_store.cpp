@@ -177,7 +177,7 @@ bool scratchProjectSaveBlocks(int index,const char* blocksJson) {
 
 bool scratchProjectSaveEditorBlocks(int index,const ScratchEditorBlock* blocks,int blockCount) {
     const ScratchProject* p=scratchProjectsGet(index);
-    if(!p || blockCount<0 || blockCount>64 || (blockCount>0 && !blocks)) return false;
+    if(!p || blockCount<0 || blockCount>256 || (blockCount>0 && !blocks)) return false;
     struct Header { char magic[8]; uint32_t version; uint32_t count; };
     Header header{{'S','C','R','B','L','K','0','1'},1u,(uint32_t)blockCount};
     char path[384];
@@ -208,7 +208,7 @@ int scratchProjectLoadEditorBlocks(int index,ScratchEditorBlock* blocks,int capa
     Header header{};
     bool ok=fread(&header,1,sizeof(header),f)==sizeof(header);
     const char expected[8]={'S','C','R','B','L','K','0','1'};
-    if(!ok || memcmp(header.magic,expected,sizeof(expected))!=0 || header.version!=1 || header.count>64 || header.count>(uint32_t)capacity) {
+    if(!ok || memcmp(header.magic,expected,sizeof(expected))!=0 || header.version!=1 || header.count>256 || header.count>(uint32_t)capacity) {
         fclose(f);
         return -1;
     }
