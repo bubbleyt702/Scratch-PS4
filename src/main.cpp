@@ -156,15 +156,14 @@ static const char* blocks[8][6]={
  {"SET VARIABLE","CHANGE VARIABLE","SHOW VARIABLE","HIDE VARIABLE","ADD TO LIST","DELETE FROM LIST"}
 };
 static void drawBlock(SDL_Renderer*r,int x,int y,int w,const char*s,SDL_Color c,bool selected){
- // Scratch-style puzzle block with a softer silhouette and restrained depth.
- roundRect(r,x+2,y+3,w,42,7,C(205,211,221));
- roundRect(r,x,y,w,42,7,c);
+ // Scratch palette blocks use a soft, fully rounded silhouette and a small
+ // connector notch. Keep the shadow subtle so the block stays visually flat.
+ roundRect(r,x+1,y+2,w,40,9,C(220,223,228));
+ roundRect(r,x,y,w,40,9,c);
  roundRect(r,x+18,y-4,34,9,4,c);
- roundRect(r,x+18,y+37,34,9,4,c);
- rect(r,x+18,y+37,34,5,C(250,251,253));
- rect(r,x+18,y+37,34,3,c);
- if(selected)roundOutline(r,x-3,y-3,w+6,48,9,C(255,255,255));
- label(r,s,x+14,y+17,2,C(255,255,255));
+ rect(r,x+18,y+36,34,4,C(255,255,255));
+ if(selected)roundOutline(r,x-3,y-3,w+6,46,10,C(255,255,255));
+ label(r,s,x+14,y+15,2,C(255,255,255));
 }
 static void drawCat(SDL_Renderer*r,int x,int y,int selected,int i){
  SDL_Color c=categoryColors[i];
@@ -482,34 +481,32 @@ int main(int argc,char**argv){
   if(SDL_SetRenderDrawColor(r,245,247,250,255)!=0||SDL_RenderClear(r)!=0){logLine("EDITOR_FRAME_CLEAR_FAILED");logLine(SDL_GetError());}
   resetFrameDrawState(r);
   rect(r,0,0,W,H,C(255,255,255));
-  // Scratch 3 editor chrome: blue global bar, white menu row and project title.
-  rect(r,0,0,W,42,C(76,151,255));
-  roundRect(r,10,7,30,28,6,C(255,255,255));
-  label(r,"S",19,13,3,C(76,151,255));
-  label(r,"SCRATCH",48,13,2,C(255,255,255));
-  label(r,"FILE",154,16,1,C(255,255,255));
-  label(r,"EDIT",202,16,1,C(255,255,255));
-  label(r,"TUTORIALS",250,16,1,C(255,255,255));
-  rect(r,382,7,430,28,C(63,137,226));
-  label(r,"UNTITLED PROJECT",398,17,1,C(255,255,255));
-  roundRect(r,1092,7,78,28,14,C(255,255,255));
-  label(r,"SHARE",1111,16,1,C(76,151,255));
-  roundRect(r,1180,7,88,28,14,C(255,255,255));
-  label(r,"SAVE NOW",1191,16,1,C(76,151,255));
-  // Scratch editor secondary toolbar.
-  rect(r,0,42,W,34,C(250,250,250));
-  rect(r,0,74,W,2,C(224,228,234));
-  label(r,"CODE",88,54,1,editorTab==0?C(76,151,255):C(75,85,100));
-  label(r,"COSTUMES",154,54,1,editorTab==1?C(76,151,255):C(75,85,100));
-  label(r,"SOUNDS",250,54,1,editorTab==2?C(76,151,255):C(75,85,100));
-  if(editorTab==0)roundRect(r,82,70,42,3,2,C(76,151,255));
-  if(editorTab==1)roundRect(r,148,70,76,3,2,C(76,151,255));
-  if(editorTab==2)roundRect(r,244,70,60,3,2,C(76,151,255));
-  label(r,"PROJECT",860,54,1,C(100,110,125));
-  label(r,APP_VERSION,1218,54,1,C(125,135,150));
+  // Scratch editor top bar: blue site chrome, project title and account actions.
+  rect(r,0,0,W,46,C(76,151,255));
+  roundRect(r,10,8,30,30,15,C(255,255,255));
+  label(r,"S",19,15,3,C(76,151,255));
+  label(r,"SCRATCH",48,16,2,C(255,255,255));
+  label(r,"FILE",154,18,1,C(255,255,255));
+  label(r,"EDIT",202,18,1,C(255,255,255));
+  label(r,"TUTORIALS",250,18,1,C(255,255,255));
+  roundRect(r,480,8,380,30,6,C(63,137,226));
+  label(r,"UNTITLED PROJECT",495,18,1,C(255,255,255));
+  roundRect(r,1070,7,84,32,16,C(255,255,255));
+  label(r,"SHARE",1090,18,1,C(76,151,255));
+  roundRect(r,1162,7,108,32,16,C(255,255,255));
+  label(r,"SAVE NOW",1180,18,1,C(76,151,255));
+  // The editor tabs sit on the light toolbar directly above the work area.
+  rect(r,0,46,W,30,C(255,255,255));
+  rect(r,0,74,W,2,C(220,224,230));
+  label(r,"CODE",82,55,1,editorTab==0?C(76,151,255):C(75,85,100));
+  label(r,"COSTUMES",148,55,1,editorTab==1?C(76,151,255):C(75,85,100));
+  label(r,"SOUNDS",244,55,1,editorTab==2?C(76,151,255):C(75,85,100));
+  if(editorTab==0)roundRect(r,76,71,42,3,2,C(76,151,255));
+  if(editorTab==1)roundRect(r,142,71,76,3,2,C(76,151,255));
+  if(editorTab==2)roundRect(r,238,71,60,3,2,C(76,151,255));
   // Category rail: Scratch's narrow vertical category selector.
-  rect(r,0,76,68,614,C(255,255,255));
-  rect(r,67,76,1,614,C(225,229,235));
+  rect(r,0,76,68,H-76,C(255,255,255));
+  rect(r,67,76,1,H-76,C(225,229,235));
   const int catY[8]={88,153,218,283,348,413,478,543};
   for(int i=0;i<8;i++){
    SDL_Color cc=categoryColors[i];
@@ -519,7 +516,7 @@ int main(int argc,char**argv){
    if(zone==0&&cat==i)roundRect(r,3,catY[i]+4,3,48,2,cc);
   }
   // Block palette with the selected category colour and authentic compact cards.
-  rect(r,68,76,230,614,C(255,255,255));
+  rect(r,68,76,230,H-76,C(255,255,255));
   rect(r,68,76,230,36,C(250,250,250));
   label(r,categories[cat],82,89,2,categoryColors[cat]);
   rect(r,68,111,230,1,C(232,235,240));
@@ -527,7 +524,7 @@ int main(int argc,char**argv){
   label(r,"MY BLOCKS",82,470,1,C(105,115,128));
   label(r,"ADD A BLOCK",82,494,1,C(76,151,255));
   // Central scripting/costume/sound workspace.
-  rect(r,298,76,520,614,C(255,255,255));
+  rect(r,298,76,520,H-76,C(255,255,255));
   rect(r,298,76,520,36,C(250,250,250));
   rect(r,298,111,520,1,C(229,233,239));
   for(int x=308;x<816;x+=24)for(int y=120;y<680;y+=24)rect(r,x,y,1,1,C(225,229,235));
@@ -566,7 +563,7 @@ int main(int argc,char**argv){
    label(r,"CHOOSE A SOUND",326,316,1,C(76,151,255));
   }
   // Stage and sprite pane, preserving Scratch's 4:3 stage ratio.
-  rect(r,818,76,462,614,C(245,246,248));
+  rect(r,818,76,462,H-76,C(245,246,248));
   rect(r,818,76,462,36,C(250,250,250));
   label(r,"STAGE",836,89,2,C(70,78,90));
   label(r,"SMALL",1080,91,1,C(115,125,140));
@@ -586,6 +583,7 @@ int main(int argc,char**argv){
   if(scriptRunning)label(r,"RUNNING",1040,416,1,C(40,140,75));
   // Sprite pane and properties.
   rect(r,818,448,462,242,C(255,255,255));
+  rect(r,818,448,462,H-448,C(255,255,255));
   rect(r,818,448,462,1,C(220,225,232));
   label(r,"SPRITES",836,462,2,C(65,72,82));
   label(r,"BACKDROPS",1080,462,1,C(100,110,125));
@@ -608,17 +606,14 @@ int main(int argc,char**argv){
   label(r,"Y",940,632,1,C(100,110,125));
   label(r,"SIZE",1044,632,1,C(100,110,125));
   label(r,"DIRECTION",1148,632,1,C(100,110,125));
-  // Thin native status strip; controller shortcuts remain available.
-  rect(r,0,690,W,30,C(36,42,54));
-  label(r,"DPAD SELECT   X ADD   SQUARE RUN   TRIANGLE STOP   L1/R1 UNDO/REDO",18,701,1,C(225,231,239));
-  label(r,"O PROJECTS   OPTIONS EXIT",1010,701,1,C(175,185,198));
+  // Controller shortcuts are handled directly; the editor canvas stays clear
+  // to match Scratch's full-height workspace.
   // focus indicator for active region
   if(zone==0){rect(r,3,catY[cat]+4,60,48,C(76,151,255),true);}
   if(zone==1){rect(r,78,120+block*54,210,48,C(40,90,150),true);}
   if(zone==2){rect(r,300,78,516,32,C(76,151,255),true);}
-  if(zone==4){rect(r,1178,5,92,32,C(255,255,255),true);}
+  if(zone==4){rect(r,1159,4,114,38,C(255,255,255),true);}
   if(zone==3){rect(r,832,488,396,78,C(76,151,255),true);}
-  drawFps(r,910,20);
   SDL_RenderPresent(r);paceFrame(frameStart,hasVsync);
  }
  logLine("UI_LOOP_EXITED");if(pad>=0)scePadClose(pad);SDL_DestroyRenderer(r);SDL_DestroyWindow(win);SDL_Quit();logLine("CLEAN_EXIT");return 0;
