@@ -95,7 +95,7 @@ A successful CI build confirms compilation and packaging only. It does **not** c
 - [ ] Refined block shapes, edges and UI scaling
 - [ ] More complete block connections and workspace navigation
 - [ ] Expanded stage, sprite, costume and sound tools
-- [ ] Scratch script execution/runtime integration
+- [x] Initial native block interpreter for supported block types\n- [ ] Nested C-block execution, conditions, multiple independent scripts and broadcast scheduling
 - [ ] SB3 import and export
 
 Roadmap items are goals, not claims that the features are already available.
