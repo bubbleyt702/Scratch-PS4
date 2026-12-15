@@ -84,6 +84,7 @@
     gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     const angle = gl.getUniformLocation(program, "angle");
 
+    const softwareRenderer = /swiftshader|llvmpipe|software rasterizer|basic render/i.test(renderer);
     let frames = 0, last = performance.now(), fps = 0, elapsed = 0;
     function draw(now) {
       if (gl.isContextLost()) return;
