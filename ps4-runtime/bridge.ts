@@ -12,6 +12,13 @@ export interface Sb3ArchiveCodec<TProject> {
   decode(bytes: Uint8Array): Promise<TProject>;
   encode(project: TProject): Promise<Uint8Array>;
 }
+export interface ProjectRepository {
+  list(): Promise<StoredProject[]>;
+  save(id: string, name: string, archive: Uint8Array): Promise<void>;
+  load(id: string): Promise<Uint8Array | null>;
+  remove(id: string): Promise<void>;
+}
+
 export interface StoredProject {
   id: string; name: string; updatedAt: number; archive: ArrayBuffer;
 }
@@ -27,7 +34,7 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-export class ProjectStorage {
+export class ProjectStorage implements ProjectRepository {
   private database?: Promise<IDBDatabase>;
   private open(): Promise<IDBDatabase> {
     if (!("indexedDB" in globalThis)) return Promise.reject(new Error("Persistent browser storage is unavailable"));
@@ -130,6 +137,8 @@ export class DualShockGamepad {
       if (axisY < -0.55) active.add("up");
       if (axisY > 0.55) active.add("down");
       for (const [index, action] of BUTTON_ACTIONS) if (pad.buttons[index]?.pressed) active.add(action);
+      const dpad: Array<[number, PadAction]> = [[12, "up"], [13, "down"], [14, "left"], [15, "right"]];
+      for (const [index, action] of dpad) if (pad.buttons[index]?.pressed) active.add(action);
     }
     for (const action of active) {
       const fresh = !this.previous.has(action);
