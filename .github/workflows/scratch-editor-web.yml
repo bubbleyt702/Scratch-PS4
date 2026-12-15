@@ -3,6 +3,7 @@ name: Scratch Editor web build
 on:
   push:
     branches:
+      - main
       - rewrite/v2.3
     paths:
       - 'vendor/scratch-editor'
