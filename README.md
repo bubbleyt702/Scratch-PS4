@@ -39,3 +39,9 @@ A successful CI build confirms compilation and packaging only. It does not prove
 ## Licensing
 
 Scratch PS4 is independent and unofficial. The integrated Scratch editor is predominantly AGPL-3.0-only, with package-level licensing exceptions. Preserve all upstream license and attribution notices. Scratch is a trademark of the Scratch Foundation; this project is not affiliated with or endorsed by the Scratch Foundation or Sony.
+
+## Try the browser editor
+
+Open the published Scratch editor: **[Launch Scratch PS4](https://bubbleyt702.github.io/Scratch-PS4/)**.
+
+PS4 browser compatibility check: [Open the compatibility test](https://bubbleyt702.github.io/Scratch-PS4/ps4-compatibility.html).
