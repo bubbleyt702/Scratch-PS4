@@ -1,0 +1,66 @@
+name: Deploy Scratch PS4 browser runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scratch-ps4-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository and official Scratch source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vendor/scratch-editor/package-lock.json
+
+      - name: Type-check and mount PS4 runtime
+        run: |
+          npx --yes -p typescript tsc --noEmit --strict --target ES2022 --module ESNext --lib ES2022,DOM ps4-runtime/bridge.ts ps4-runtime/scratch-host.ts
+          npx --yes esbuild ps4-runtime/scratch-host.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=vendor/scratch-editor/packages/scratch-gui/src/ps4-runtime-host.js
+          python3 ps4-runtime/integrate_gui.py vendor/scratch-editor/packages/scratch-gui/src
+
+      - name: Install and build Scratch GUI
+        working-directory: vendor/scratch-editor
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble Pages site
+        run: |
+          rm -rf site
+          mkdir -p site
+          cp -a vendor/scratch-editor/packages/scratch-gui/build/. site/
+          cp ps4-runtime/compatibility-check.html site/ps4-compatibility.html
+          cp PS4-BROWSER-RUNTIME.md site/README-PS4.md
+          python3 ps4-runtime/verify_web_runtime.py site
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Publish browser runtime
+        id: deployment
+        uses: actions/deploy-pages@v4

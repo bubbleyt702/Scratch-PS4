@@ -57,11 +57,24 @@ jobs:
           test -s vendor/scratch-editor/packages/scratch-gui/dist/scratch-gui-standalone.js
           echo "Official Scratch GUI production bundles exist."
 
+      - name: Assemble and verify PS4 browser runtime
+        run: |
+          rm -rf browser-runtime
+          mkdir -p browser-runtime
+          cp -a vendor/scratch-editor/packages/scratch-gui/build/. browser-runtime/
+          cp ps4-runtime/compatibility-check.html browser-runtime/ps4-compatibility.html
+          cp PS4-BROWSER-RUNTIME.md browser-runtime/README-PS4.md
+          python3 ps4-runtime/verify_web_runtime.py browser-runtime
+          cd browser-runtime
+          zip -qr ../scratch-ps4-browser-runtime.zip .
+
       - name: Upload browser editor build
         uses: actions/upload-artifact@v4
         with:
-          name: scratch-editor-web-${{ github.sha }}
+          name: scratch-ps4-browser-runtime-${{ github.sha }}
           path: |
+            browser-runtime/
+            scratch-ps4-browser-runtime.zip
             vendor/scratch-editor/packages/scratch-gui/dist/
             vendor/scratch-editor/packages/scratch-vm/dist/
             vendor/scratch-editor/packages/scratch-render/dist/

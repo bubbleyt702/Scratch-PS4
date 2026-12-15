@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scratch PS4 · Browser check</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#101827;color:#eef3ff}
+body{max-width:850px;margin:0 auto;padding:28px}
+h1{font-size:26px}p{color:#b9c6dc;line-height:1.5}
+.card{background:#1b2940;border:1px solid #344762;border-radius:12px;padding:16px;margin:12px 0}
+.row{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #344762;padding:9px 0}
+.ok{color:#6fe0a1}.bad{color:#ff9a9a}.wait{color:#ffd479}
+small{color:#aab8ce}button{font:inherit;padding:10px 14px;border:0;border-radius:8px;background:#4b86ff;color:white}
+#pad{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>Scratch PS4 — browser compatibility</h1>
+<p>This page checks the browser features used by the Scratch editor and its PS4 controller/project bridge. It does not install anything or change console settings.</p>
+<div class="card" id="checks"></div>
+<div class="card">
+  <strong>Controller test</strong>
+  <p>Press a button or move a stick on the DualShock 4. If the browser grants Gamepad access, the live state appears below.</p>
+  <button id="refresh" type="button">Refresh controller status</button>
+  <pre id="pad">Waiting for controller input…</pre>
+</div>
+<div class="card">
+  <strong>What this means</strong>
+  <p id="summary">Running checks…</p>
+  <small>For a reliable result, run this page in the same browser and tab mode you will use for Scratch.</small>
+</div>
+<script>
+(function () {
+  const checks = [
+    ["JavaScript", true, "Core editor runtime"],
+    ["Gamepad API", "getGamepads" in navigator, "DualShock 4 input"],
+    ["IndexedDB", "indexedDB" in window, "Local project storage"],
+    ["WebAssembly", "WebAssembly" in window, "Scratch extension/runtime support"],
+    ["WebGL", (function(){try{return !!document.createElement("canvas").getContext("webgl");}catch(e){return false;}})(), "Stage rendering support"],
+    ["Local storage", (function(){try{localStorage.setItem("__scratch_test","1");localStorage.removeItem("__scratch_test");return true;}catch(e){return false;}})(), "Small browser preferences"]
+  ];
+  const host = document.getElementById("checks");
+  let pass = 0;
+  checks.forEach(([name, ok, detail]) => {
+    if (ok) pass++;
+    const row = document.createElement("div");
+    row.className = "row";
+    const left = document.createElement("span");
+    left.textContent = name + " — " + detail;
+    const right = document.createElement("strong");
+    right.className = ok ? "ok" : "bad";
+    right.textContent = ok ? "Available" : "Unavailable";
+    row.append(left, right);
+    host.appendChild(row);
+  });
+  document.getElementById("summary").textContent =
+    pass + " of " + checks.length + " checks passed. Gamepad access may require pressing a controller button while this page is focused.";
+  const padOut = document.getElementById("pad");
+  function poll() {
+    let pads = [];
+    try { pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : []; } catch (e) {}
+    if (pads.length) {
+      const p = pads[0];
+      padOut.textContent = p.id + "\nButtons: " + p.buttons.map((b,i)=>b.pressed ? i : null).filter(v=>v!==null).join(", ") +
+        "\nAxes: " + p.axes.map(v=>v.toFixed(2)).join(", ");
+    } else {
+      padOut.textContent = "No controller exposed to this page yet.";
+    }
+    requestAnimationFrame(poll);
+  }
+  document.getElementById("refresh").addEventListener("click", poll);
+  poll();
+}());
+</script>
+</body>
+</html>
