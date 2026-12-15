@@ -9,6 +9,7 @@ on:
       - 'vendor/scratch-editor'
       - '.gitmodules'
       - 'WEB-EDITOR.md'
+      - 'ps4-runtime/**'
       - '.github/workflows/scratch-editor-web.yml'
   workflow_dispatch:
 
@@ -34,6 +35,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: vendor/scratch-editor/package-lock.json
+
+      - name: Type-check and bundle PS4 browser-host adapter
+        run: |
+          npx --yes -p typescript tsc --noEmit --strict --target ES2022 --module ESNext --lib ES2022,DOM ps4-runtime/bridge.ts
+          npx --yes esbuild ps4-runtime/bridge.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=/tmp/scratch-ps4-bridge.js
+          test -s /tmp/scratch-ps4-bridge.js
 
       - name: Install upstream workspaces
         working-directory: vendor/scratch-editor
