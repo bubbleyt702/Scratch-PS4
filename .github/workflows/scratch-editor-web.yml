@@ -1,0 +1,61 @@
+name: Scratch Editor web build
+
+on:
+  push:
+    branches:
+      - rewrite/v2.3
+    paths:
+      - 'vendor/scratch-editor'
+      - '.gitmodules'
+      - 'WEB-EDITOR.md'
+      - '.github/workflows/scratch-editor-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scratch-editor-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Scratch PS4 with official Scratch source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: vendor/scratch-editor/package-lock.json
+
+      - name: Install upstream workspaces
+        working-directory: vendor/scratch-editor
+        run: npm ci
+
+      - name: Build official Scratch editor packages
+        working-directory: vendor/scratch-editor
+        run: npm run build
+
+      - name: Verify GUI production bundles
+        run: |
+          test -s vendor/scratch-editor/packages/scratch-gui/dist/scratch-gui.js
+          test -s vendor/scratch-editor/packages/scratch-gui/dist/scratch-gui-standalone.js
+          echo "Official Scratch GUI production bundles exist."
+
+      - name: Upload browser editor build
+        uses: actions/upload-artifact@v4
+        with:
+          name: scratch-editor-web-${{ github.sha }}
+          path: |
+            vendor/scratch-editor/packages/scratch-gui/dist/
+            vendor/scratch-editor/packages/scratch-vm/dist/
+            vendor/scratch-editor/packages/scratch-render/dist/
+            vendor/scratch-editor/packages/scratch-blocks/dist/
+          if-no-files-found: error
+          retention-days: 14
