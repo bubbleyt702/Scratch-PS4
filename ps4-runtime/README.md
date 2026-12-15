@@ -1,27 +1,24 @@
-# PS4 runtime integration adapter
+# PS4 runtime integration
 
-This directory is the browser-host integration layer for the official Scratch GUI.
-It provides DualShock-compatible Gamepad API input, IndexedDB project persistence,
-and SB3 file import/export hooks. The SB3 codec is injected by the host so the
-official Scratch VM/storage serializer remains authoritative.
+This folder connects the official Scratch VM to browser-host services used by the PS4-facing editor.
 
-## Current boundary
+## Implemented browser integration
 
-The official Scratch GUI is a browser application. The existing PS4 package is
-a native SDL2/OpenOrbis application and does not contain a browser engine or
-JavaScript runtime. This adapter is compiled and checked in CI, but it is not
-yet loaded inside the native PKG. A PS4-compatible embedded browser host and a
-native-to-browser filesystem/input bridge are still required for a standalone
-Scratch GUI PKG.
+- `DualShockGamepad` reads the standard browser Gamepad API, including left-stick axes and D-pad buttons, then emits `scratch-ps4-input` and keyboard-compatible events. The GUI can route these into its focus manager and action handlers.
+- `ScratchPs4Runtime` connects to the real Scratch VM API: `saveProjectSb3()` produces SB3 archives and `loadProject()` parses and loads them. Import/export therefore uses the VM's own SB3 serializer rather than a placeholder codec.
+- `ProjectRepository` defines list/save/load/delete. `ProjectStorage` implements it with IndexedDB for browser builds.
+- The host exposes project save, restore, import, export, delete, and debounced autosave. Pass the GUI's project-change subscription as `subscribeToProjectChanges`.
+- D-pad buttons are handled in addition to analog stick movement.
 
-The native v2.2 editor remains the fallback. Do not describe a web artifact as
-a PS4 PKG or as console-tested.
+## Host wiring
 
-## Integration contract
+The GUI integration point should construct `ScratchPs4Runtime` with the running Scratch VM instance. Start it when the editor mounts and call `dispose()` when it unmounts. Connect the GUI's project-change subscription to `subscribeToProjectChanges`; route `onPadInput` into the GUI's focus/action layer. The runtime's `importProject`, `exportProject`, `saveProject`, and `loadProject` methods are the project menu actions.
 
-The GUI host should instantiate DualShockGamepad, route scratch-ps4-input to
-its focus manager, and use ProjectStorage for archive autosave/recovery.
-Connect importSb3 and exportSb3 to the upstream Scratch VM/storage codec.
-A future native host can implement the same contract using SDL controller
-events and /data/Scratch-PS4/Projects, with browser messages passed through an
-explicitly implemented bridge.
+A native PS4 host can implement `ProjectRepository` using `/data/Scratch-PS4/Projects` and pass that implementation to the runtime. The repository interface is the boundary; this commit does not pretend that the native filesystem bridge already exists.
+
+## Current platform boundary
+
+The official Scratch GUI is a browser application. The existing PS4 package is a native SDL2/OpenOrbis application and does not contain a browser engine or JavaScript runtime. These files provide and type-check the browser-side integration, but they are not yet loaded inside the native PKG. A PS4-compatible embedded browser runtime and native input/filesystem bridge are still required for a standalone official Scratch GUI PKG.
+
+The native v2.2 editor remains the known-working fallback. A successful web build is not a PS4 PKG and is not console verification.
+
