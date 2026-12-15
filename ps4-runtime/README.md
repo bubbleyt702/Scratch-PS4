@@ -12,7 +12,7 @@ This folder connects the official Scratch VM to browser-host services used by th
 
 ## Host wiring
 
-The GUI integration point should construct `ScratchPs4Runtime` with the running Scratch VM instance. Start it when the editor mounts and call `dispose()` when it unmounts. Connect the GUI's project-change subscription to `subscribeToProjectChanges`; route `onPadInput` into the GUI's focus/action layer. The runtime's `importProject`, `exportProject`, `saveProject`, and `loadProject` methods are the project menu actions.
+The web build now applies `integrate_gui.py` to the pinned upstream GUI before its production build. This mounts `ScratchPs4Runtime` beside the official editor, connects the VM's `PROJECT_CHANGED` event to autosave, routes controller run/stop actions to the VM, and adds a project panel for save/open/delete/import/export. The panel uses the VM's actual SB3 serializer and loader.
 
 A native PS4 host can implement `ProjectRepository` using `/data/Scratch-PS4/Projects` and pass that implementation to the runtime. The repository interface is the boundary; this commit does not pretend that the native filesystem bridge already exists.
 

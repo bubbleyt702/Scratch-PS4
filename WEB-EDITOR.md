@@ -13,7 +13,7 @@ This branch integrates the official Scratch Editor monorepo as a pinned Git subm
 
 The `Scratch Editor web build` GitHub Actions workflow checks out the pinned submodule, installs its npm workspaces, and runs the upstream production build. The generated browser editor is uploaded as a workflow artifact for inspection.
 
-A successful web build verifies the official GUI build and the browser-host adapter. The adapter now connects the Scratch VM's real SB3 load/save methods to project import/export and IndexedDB autosave, and maps browser Gamepad API input for DualShock controllers. A native ProjectRepository can later map this contract to /data/Scratch-PS4/Projects. The existing PS4 package is still a native SDL2 program with no embedded browser engine, so these browser services are not yet running inside a standalone PS4 PKG. A compatible browser runtime and native input/filesystem bridge remain required.
+A successful web build is not a PS4 PKG. The existing PS4 package is a native SDL2 program and has no embedded browser engine. The official Scratch GUI is a React/browser application; a separate compatible browser runtime and PS4 integration layer are still required before this source can be shipped as a standalone PS4 PKG.
 
 ## Licensing
 
