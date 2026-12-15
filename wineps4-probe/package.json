@@ -1,6 +1,6 @@
 {
   "name": "scratch-wineps4-webgl-probe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "GPU/WebGL feasibility probe for the bundled WinePS4 Scratch runtime",
   "main": "main.js",
