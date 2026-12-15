@@ -169,7 +169,7 @@ export async function importSb3<TProject>(codec: Sb3ArchiveCodec<TProject>, file
 export async function exportSb3<TProject>(codec: Sb3ArchiveCodec<TProject>, project: TProject, fileName: string): Promise<void> {
   const bytes = await codec.encode(project);
   const safeName = (fileName.replace(/[^a-z0-9-_ ]/gi, "_").trim() || "Scratch-Project").replace(/\.sb3$/i, "");
-  const blob = new Blob([bytes], { type: "application/x.scratch.sb3" });
+  const blobBuffer = new ArrayBuffer(bytes.byteLength);\n  new Uint8Array(blobBuffer).set(bytes);\n  const blob = new Blob([blobBuffer], { type: "application/x.scratch.sb3" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
