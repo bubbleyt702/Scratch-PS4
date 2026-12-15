@@ -1,0 +1,38 @@
+{
+  "name": "scratch-wineps4-webgl-probe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GPU/WebGL feasibility probe for the bundled WinePS4 Scratch runtime",
+  "main": "main.js",
+  "scripts": {
+    "dist:win": "electron-builder --win zip --x64"
+  },
+  "devDependencies": {
+    "electron": "42.11.18",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.scratchps4.webglprobe",
+    "productName": "Scratch-WebGL-Probe",
+    "asar": true,
+    "files": [
+      "main.js",
+      "index.html",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Scratch-WebGL-Probe-${version}-win-x64.${ext}"
+    }
+  }
+}
