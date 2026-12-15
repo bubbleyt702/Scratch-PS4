@@ -1,0 +1,41 @@
+name: WinePS4 WebGL feasibility probe
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "wineps4-probe/**"
+      - ".github/workflows/wineps4-webgl-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-probe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: wineps4-probe/package.json
+
+      - name: Install dependencies
+        working-directory: wineps4-probe
+        run: npm install --no-audit --no-fund
+
+      - name: Build Windows x64 package
+        working-directory: wineps4-probe
+        run: npm run dist:win
+
+      - name: Upload probe package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scratch-WebGL-Probe-Windows-x64
+          path: wineps4-probe/dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
